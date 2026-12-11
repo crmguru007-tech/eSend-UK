@@ -19,7 +19,11 @@ export const COUNCIL_MODE_LABELS: Record<CouncilMode, string> = {
 
 export const COUNCIL_EVENT_KINDS = [
   "REQUEST_RECEIVED",
+  "REFERRAL_RECEIVED",
+  "ACKNOWLEDGED",
+  "CONSIDERING",
   "ASSESSMENT_DECISION",
+  "ISSUE_DECISION",
   "ADVICE_REQUESTED",
   "PLAN_ISSUED",
   "PLAN_AMENDED",
@@ -33,6 +37,10 @@ export type CouncilEventKind = (typeof COUNCIL_EVENT_KINDS)[number];
 
 export const COUNCIL_EVENT_LABELS: Record<CouncilEventKind, string> = {
   REQUEST_RECEIVED: "Request for assessment received",
+  REFERRAL_RECEIVED: "Child brought to the council's attention",
+  ACKNOWLEDGED: "Request acknowledged",
+  CONSIDERING: "Council considering",
+  ISSUE_DECISION: "Decision whether to issue a plan",
   ASSESSMENT_DECISION: "Decision whether to assess",
   ADVICE_REQUESTED: "Advice requested",
   PLAN_ISSUED: "Plan issued",

@@ -14,6 +14,10 @@ import {
   inviteCoAuthor,
   linkedFamily,
   readinessFor,
+  referrerTracker,
+  directoryEntryFor,
+  sendiassText,
+  lettersFor,
   recordAcknowledgement,
   routesFor,
   saveDraft,
@@ -37,6 +41,7 @@ export async function GET(req: Request) {
     const visible = [];
     for (const r of all) if (await canSee(user, pupil, r, mode)) visible.push(r);
     const routes = routesFor(user, pupil);
+    const directory = routes.length ? await prisma.laDirectoryEntry.findMany({}) : [];
     if (!visible.length && !routes.length) return NextResponse.json({ case: null, requests: [], routes: [], mode });
     const sendCase = existing ?? (routes.length ? await caseFor(pupil) : null);
     const people = routes.length ? await linkedFamily(pupil.id) : [];
@@ -52,7 +57,9 @@ export async function GET(req: Request) {
             possibleDuplicatesJson: isParentPool(user.role) ? null : r.possibleDuplicatesJson,
             editable,
             mine: r.requesterUserId === user.id,
-            tracker: tracker(r, sendCase?.status ?? "READINESS_DRAFT"),
+            // T10: a referrer sees only acknowledgement and considering or not proceeding.
+            tracker: r.route === "R6" && r.requesterUserId === user.id && !isParentPool(user.role) ? referrerTracker(r) : tracker(r, sendCase?.status ?? "READINESS_DRAFT", new Date(), sendiassText(await directoryEntryFor(r))),
+            letters: await lettersFor(r),
             readiness: editable || r.requesterUserId === user.id ? await readinessFor(pupil, r) : null,
           };
         })
@@ -63,6 +70,7 @@ export async function GET(req: Request) {
       routes,
       mode,
       family: people,
+      directory: directory.map((e) => ({ id: e.id, name: e.name })),
       invitable: [...people, ...leads.map((l) => ({ id: l.id, name: l.name, role: l.role }))].filter((p) => p.id !== user.id),
     });
   });

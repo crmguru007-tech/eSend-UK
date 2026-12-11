@@ -9,23 +9,59 @@ import { cleanText } from "@/lib/input";
 import { MEDIA_CONSENT, UploadError, currentConsent, saveAttachment } from "@/lib/attachments";
 import { notifyApprovers } from "@/lib/notify";
 import { writeAudit } from "@/lib/audit";
+import { NEED_AREAS, isDocType, possiblyOutOfDate, thirdPartyVisible } from "@/lib/documents";
 
-/** List a pupil's files: ?pupilId=&kind=MEDIA|REVIEW_CONTRIBUTION */
+/** T21: type, author, report date, consent purpose, need, and whether it holds third-party information. */
+function evidenceMeta(form: FormData) {
+  const docType = form.get("docType");
+  if (!isDocType(docType)) throw new AuthzError("DOC_TYPE_REQUIRED", 400);
+  const rd = form.get("reportDate");
+  const reportDate = typeof rd === "string" && rd ? new Date(rd) : null;
+  if (reportDate && (Number.isNaN(reportDate.getTime()) || reportDate > new Date())) throw new AuthzError("INVALID_REPORT_DATE", 400);
+  const need = form.get("needArea");
+  if (need && !(NEED_AREAS as readonly string[]).includes(String(need))) throw new AuthzError("INVALID_NEED_AREA", 400);
+  return {
+    docType,
+    authorName: cleanText(form.get("authorName"), 200),
+    reportDate,
+    consentPurpose: cleanText(form.get("consentPurpose"), 100),
+    needArea: need ? String(need) : null,
+    thirdParty: form.get("thirdParty") === "true",
+  };
+}
+
+/** List a pupil's files: ?pupilId=&kind=MEDIA|REVIEW_CONTRIBUTION|EVIDENCE|LA_LETTER */
 export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
     const url = new URL(req.url);
     const pupil = await requirePupilAccess(user, url.searchParams.get("pupilId") ?? "", "read");
-    const kind = url.searchParams.get("kind") === "REVIEW_CONTRIBUTION" ? "REVIEW_CONTRIBUTION" : "MEDIA";
+    const asked = url.searchParams.get("kind");
+    const kind = asked === "REVIEW_CONTRIBUTION" || asked === "EVIDENCE" || asked === "LA_LETTER" ? asked : "MEDIA";
     const rows = await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } });
     // Families see media and their own review uploads only.
     const family = isParentPool(user.role) && kind === "REVIEW_CONTRIBUTION" ? rows.filter((r) => r.uploadedById === user.id) : rows;
     // Q1: files have no summary, so only people with full access to their class see them.
     const viewer = await viewerFor(user);
-    const visible = family.filter((a) => classAccess(viewer, a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) === "full");
+    const visible = family.filter((a) => classAccess(viewer, a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) === "full" && thirdPartyVisible(a, user));
     return NextResponse.json({
-      attachments: visible.map((a) => ({ id: a.id, filename: a.filename, fileType: a.fileType, sizeBytes: a.sizeBytes, caption: a.caption, ownerId: a.ownerId, createdAt: a.createdAt })),
+      attachments: visible.map((a) => ({
+        id: a.id,
+        filename: a.filename,
+        fileType: a.fileType,
+        sizeBytes: a.sizeBytes,
+        caption: a.caption,
+        ownerId: a.ownerId,
+        createdAt: a.createdAt,
+        docType: a.docType,
+        authorName: a.authorName,
+        reportDate: a.reportDate,
+        needArea: a.needArea,
+        thirdParty: a.thirdParty,
+        awaitingThirdPartyReview: Boolean(a.thirdParty && !a.thirdPartyReviewedAt),
+        possiblyOutOfDate: possiblyOutOfDate(a.reportDate),
+      })),
     });
   });
 }
@@ -71,6 +107,22 @@ export async function POST(req: Request) {
         const a = await saveAttachment({ tenantId: pupil.tenantId, pupilId: pupil.id, kind, filename, bytes, uploadedById: user.id, caption, consentId: consent.id, sensitivity });
         await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType } });
         return NextResponse.json({ attachment: { id: a.id } });
+      }
+      if (kind === "EVIDENCE") {
+        // T21: typed evidence for the request and advice. Families (full access) and school staff add it.
+        const pupilId = String(form.get("pupilId") || "");
+        const pupil = await requirePupilAccess(user, pupilId, isParentPool(user.role) ? "read" : "record");
+        await requireFamilyWrite(user, pupil.id);
+        const meta = evidenceMeta(form);
+        let sensitivity;
+        try {
+          sensitivity = chooseSensitivity(form.get("sensitivity"), defaultSensitivity(user.role, "report"));
+        } catch {
+          throw new AuthzError("INVALID_SENSITIVITY", 400);
+        }
+        const a = await saveAttachment({ tenantId: pupil.tenantId, pupilId: pupil.id, kind, filename, bytes, uploadedById: user.id, caption, sensitivity, meta });
+        await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType, docType: meta.docType, thirdParty: meta.thirdParty } });
+        return NextResponse.json({ attachment: { id: a.id, possiblyOutOfDate: possiblyOutOfDate(meta.reportDate) } });
       }
       throw new AuthzError("INVALID_KIND", 400);
     } catch (e) {

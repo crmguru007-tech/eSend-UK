@@ -7,6 +7,8 @@ import { viewerFor } from "@/lib/sensitivity-server";
 import { isParentPool } from "@/lib/rbac";
 import { readStored } from "@/lib/storage";
 import { sha256 } from "@/lib/crypto";
+import { thirdPartyVisible } from "@/lib/documents";
+import { writeAudit } from "@/lib/audit";
 
 const MIME: Record<string, string> = {
   pdf: "application/pdf",
@@ -26,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const pupil = await requirePupilAccess(user, a.pupilId, "read");
     if (classAccess(await viewerFor(user), a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) !== "full") throw new AuthzError("NOT_FOUND", 404);
     if (isParentPool(user.role) && a.kind === "REVIEW_CONTRIBUTION" && a.uploadedById !== user.id) throw new AuthzError("NOT_FOUND", 404);
+    if (!thirdPartyVisible(a, user)) throw new AuthzError("NOT_FOUND", 404);
     const bytes = await readStored(a.storageKey);
     if (sha256(bytes) !== a.checksum) throw new AuthzError("INTEGRITY_FAILURE", 500);
     return new NextResponse(new Uint8Array(bytes), {
@@ -36,5 +39,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Cache-Control": "private, no-store",
       },
     });
+  });
+}
+
+/** T21: the pupil's LA reviews a third-party document before anyone else outside the LA sees it. { action: "reviewThirdParty" } */
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  const { id } = await params;
+  return withAuthz(async () => {
+    const b = await req.json().catch(() => ({}));
+    if (b.action !== "reviewThirdParty") throw new AuthzError("INVALID_ACTION", 400);
+    if (user.role !== "LA_USER" && user.role !== "LA_ADMIN") throw new AuthzError("FORBIDDEN", 403);
+    const a = await prisma.attachment.findUnique({ where: { id: String(id) } });
+    if (!a || a.hiddenAt || !a.thirdParty) throw new AuthzError("NOT_FOUND", 404);
+    const pupil = await requirePupilAccess(user, a.pupilId, "read");
+    const updated = await prisma.attachment.update({ where: { id: a.id }, data: { thirdPartyReviewedAt: new Date(), thirdPartyReviewedById: user.id } });
+    await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "THIRD_PARTY_REVIEWED", entityType: "Attachment", entityId: a.id });
+    return NextResponse.json({ attachment: { id: updated.id, thirdPartyReviewedAt: updated.thirdPartyReviewedAt } });
   });
 }

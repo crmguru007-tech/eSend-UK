@@ -820,24 +820,36 @@ model EmailOutbox {
 /// H2 and K7: files uploaded for a review contribution, or pupil media (photos, work samples).
 /// Every file is scanned before it is stored and checked by its real type, not its name.
 model Attachment {
-  id           String    @id @default(cuid())
-  tenantId     String
-  pupilId      String
-  kind         String // REVIEW_CONTRIBUTION or MEDIA
-  ownerId      String? // the ReviewContribution id for REVIEW_CONTRIBUTION
-  filename     String
-  fileType     String
-  sizeBytes    Int
-  storageKey   String
-  checksum     String
-  scanEngine   String
-  uploadedById String
-  caption      String?
-  consentId    String? // MEDIA: the consent it relied on
-  hiddenAt     DateTime? // set when the consent is withdrawn; the file is then due for deletion
+  id                     String    @id @default(cuid())
+  tenantId               String
+  pupilId                String
+  kind                   String // REVIEW_CONTRIBUTION or MEDIA
+  ownerId                String? // the ReviewContribution id for REVIEW_CONTRIBUTION
+  filename               String
+  fileType               String
+  sizeBytes              Int
+  storageKey             String
+  checksum               String
+  scanEngine             String
+  uploadedById           String
+  caption                String?
+  consentId              String? // MEDIA: the consent it relied on
+  hiddenAt               DateTime? // set when the consent is withdrawn; the file is then due for deletion
   /// Q1: sensitivity class (lib/sensitivity.ts).
-  sensitivity  String    @default("S1")
-  createdAt    DateTime  @default(now())
+  sensitivity            String    @default("S1")
+  /// T21: typed documents. docType from lib/documents.ts; author and report date as written on it;
+  /// the consent purpose it relies on and the need it evidences.
+  docType                String?
+  authorName             String?
+  reportDate             DateTime?
+  consentPurpose         String?
+  needArea               String?
+  /// T21: information about someone else (a sibling, another adult) must be reviewed by the LA before
+  /// anyone outside the LA, other than the uploader, sees it.
+  thirdParty             Boolean   @default(false)
+  thirdPartyReviewedAt   DateTime?
+  thirdPartyReviewedById String?
+  createdAt              DateTime  @default(now())
 
   @@index([pupilId, kind])
 }
@@ -919,6 +931,8 @@ model SendCase {
   status      String   @default("READINESS_DRAFT")
   /// [{ status, at, byUserId, reason }]
   historyJson Json?
+  /// U7: facts that trigger statutory advice: { hearing, vision, armedForces }
+  flagsJson   Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -1014,10 +1028,237 @@ model AssessmentRequest {
   week6PromptedAt        DateTime?
   /// T18: other cases that look like the same child
   possibleDuplicatesJson Json?
+  /// T20 (R8): a new request after a refusal links to the earlier one and says what is new
+  previousRequestId      String?
+  /// T10 (R6): referral outcome as the referrer may see it: CONSIDERING | NOT_PROCEEDING | CONVERTED
+  referralOutcome        String?
+  /// T12: the LA directory entry the requester confirmed
+  laDirectoryId          String?
+  /// DRAFT | SUBMITTED | DECIDED | WITHDRAWN (DECIDED once a refusal or decision letter closes it)
+  decidedAt              DateTime?
   withdrawnAt            DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
   @@index([pupilId])
   @@index([status, submittedAt])
+}
+
+/// T3: a costed line of support for the provision map. Rates per role come from school settings.
+/// (Rows live in GraduatedCycle.provisionJson; costing fields: role, sessionsPerWeek, minutes, weeks, groupSize, externalCost.)
+
+/// T4: attainment, progress and attendance summary (APP-10). One per pupil, kept up to date.
+model AttainmentSummary {
+  id                    String   @id @default(cuid())
+  pupilId               String   @unique
+  tenantId              String
+  /// [{ subject, points: [{ date, value }], standardisedScore? }]
+  subjectsJson          Json?
+  attendancePercent     Float?
+  attendancePeriod      String?
+  unauthorisedAbsences  Int?
+  suspensions           Int?
+  exclusions            Int?
+  partTimeTimetable     Boolean  @default(false)
+  partTimeNote          String?
+  behaviourNote         String?
+  /// S4: only the safeguarding lead sees physical interventions
+  physicalInterventions String?
+  updatedById           String
+  updatedAt             DateTime @updatedAt
+}
+
+/// T16: a letter from the LA, recorded by the requester (or the LA on eSEND), with the dates confirmed.
+model LaLetter {
+  id           String   @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  caseId       String
+  requestId    String?
+  /// ACKNOWLEDGEMENT | CONSIDERING | DECISION_ASSESS | DECISION_NOT_ASSESS | DECISION_ISSUE | DECISION_NOT_ISSUE | OTHER
+  kind         String
+  letterDate   DateTime
+  attachmentId String?
+  /// RECORDED_BY_FAMILY | RECORDED_BY_SCHOOL | LA_SCREEN; families see "reported by requester"
+  source       String
+  note         String?
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([pupilId])
+}
+
+/// T12: how to reach each English LA. Who maintains it is open (Q29); platform admins edit it for now.
+model LaDirectoryEntry {
+  id                   String    @id @default(cuid())
+  name                 String    @unique
+  /// The LA's organisation in eSEND, when it is on eSEND
+  organisationId       String?
+  /// PORTAL | SECURE_EMAIL | POST | API
+  intakeChannel        String
+  intakeEmail          String?
+  portalUrl            String?
+  postalAddress        String?
+  ownFormRequired      Boolean   @default(false)
+  ownFormUrl           String?
+  /// readiness item keys this LA expects (lib/request-rules.ts)
+  expectedEvidenceJson Json?
+  oapUrl               String?
+  sendiassName         String?
+  sendiassPhone        String?
+  sendiassUrl          String?
+  localOfferUrl        String?
+  frontDoorContact     String?
+  /// postcode districts it covers, for the suggestion (for example ["AB1", "AB2"])
+  postcodesJson        Json?
+  verifiedAt           DateTime?
+  ownerName            String?
+  updatedAt            DateTime  @updatedAt
+}
+
+/// T22 and U2: a link for one person, one task, expiring, opened with a one-time passcode sent by email.
+model SecureLink {
+  id            String    @id @default(cuid())
+  /// DOCUMENT (T22) | ADVICE (U2)
+  purpose       String
+  targetId      String
+  pupilId       String
+  tenantId      String
+  email         String
+  name          String
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  otpHash       String?
+  otpExpiresAt  DateTime?
+  otpAttempts   Int       @default(0)
+  verifiedUntil DateTime?
+  usedAt        DateTime?
+  revokedAt     DateTime?
+  createdById   String
+  createdAt     DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// T22: a named document asked of a named person.
+model DocumentRequest {
+  id             String    @id @default(cuid())
+  pupilId        String
+  tenantId       String
+  requestedById  String
+  recipientName  String
+  recipientEmail String
+  docType        String
+  message        String?
+  /// OPEN | RECEIVED | CANCELLED | EXPIRED
+  status         String    @default("OPEN")
+  attachmentId   String?
+  dueBy          DateTime?
+  createdAt      DateTime  @default(now())
+  receivedAt     DateTime?
+
+  @@index([pupilId])
+}
+
+/// U1: one piece of advice asked of one adviser for the assessment (APP-11 to APP-15, APP-21).
+model AdviceRequest {
+  id                String   @id @default(cuid())
+  caseId            String
+  pupilId           String
+  tenantId          String
+  requestId         String?
+  /// EDUCATIONAL | PSYCHOLOGICAL | HEALTH | SOCIAL_CARE | SPECIALIST | PFA | QTVI | QTOD | MOD | OTHER
+  adviceType        String
+  adviserUserId     String?
+  adviserName       String
+  adviserEmail      String?
+  serviceId         String?
+  requestedById     String
+  requestedAt       DateTime @default(now())
+  dueBy             DateTime
+  /// REQUESTED | SUBMITTED | CHANGES_REQUESTED | CANCELLED | EXISTING_ACCEPTED | DECLINED
+  status            String   @default("REQUESTED")
+  /// U3: a recorded reason to keep this advice from the other advisers
+  holdReason        String?
+  /// U7: named by the family, with the outcome and reasons
+  familyNominated   Boolean  @default(false)
+  nominationOutcome String?
+  nominationReason  String?
+  /// U7: existing advice judged sufficient, with the agreement of adviser, LA and rights-holder
+  existingJson      Json?
+  changeRequestNote String?
+  /// U4: [{ kind: "W2" | "W4" | "W5" | "ESC5" | "ESC10", at }]
+  remindersJson     Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([pupilId])
+  @@index([status, dueBy])
+}
+
+/// U3: each submitted version of advice, locked once submitted.
+model AdviceVersion {
+  id                String   @id @default(cuid())
+  adviceRequestId   String
+  pupilId           String
+  version           Int
+  /// { section id: text }
+  sectionsJson      Json
+  /// [{ text, tags: EDUCATION | HEALTH | CARE | PFA }]
+  outcomesJson      Json?
+  attachmentId      String?
+  submittedByUserId String?
+  submittedByName   String
+  submittedAt       DateTime @default(now())
+
+  @@unique([adviceRequestId, version])
+  @@index([pupilId])
+}
+
+/// U8: services, leads and named contacts per LA area, so requests reach the right place.
+model ServiceDirectoryEntry {
+  id           String   @id @default(cuid())
+  laId         String
+  name         String
+  /// EP | SALT | OT | PAEDIATRICS | CAMHS | SOCIAL_CARE | SENSORY | CAREERS | SCHOOL | OTHER
+  serviceType  String
+  leadName     String
+  leadEmail    String
+  /// [{ name, email }]: more than one, so nobody is a single point of failure
+  contactsJson Json?
+  area         String?
+  active       Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+/// U13: a person's access to one child through the case, with a scope and an end.
+model CaseLink {
+  id          String    @id @default(cuid())
+  caseId      String
+  pupilId     String
+  userId      String
+  /// ADVICE | PROVISION | READ
+  scope       String
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
+  grantedById String
+  basis       String
+  endedAt     DateTime?
+  endedReason String?
+
+  @@index([pupilId, userId])
+}
+
+/// U12: chronology entries added by hand; the rest is built from the case.
+model ChronologyEntry {
+  id        String   @id @default(cuid())
+  pupilId   String
+  tenantId  String
+  date      DateTime
+  event     String
+  agency    String?
+  addedById String
+  createdAt DateTime @default(now())
+
+  @@index([pupilId])
 }

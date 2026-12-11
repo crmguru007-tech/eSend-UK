@@ -114,6 +114,13 @@ export async function requirePupilAccess(
   });
   if (assignment) return pupil;
 
+  // U13: a case link with a scope and an end date. READ links read; PROVISION links may also record.
+  // Advice links reach only the advice screens (lib/advice.ts), never the whole record.
+  const now = new Date();
+  const links = await prisma.caseLink.findMany({ where: { pupilId, userId: user.id, endedAt: null } });
+  const link = links.find((l) => (l.scope === "READ" || l.scope === "PROVISION") && l.startsAt <= now && (!l.endsAt || l.endsAt > now));
+  if (link && (mode === "read" || (mode === "record" && link.scope === "PROVISION"))) return pupil;
+
   // Dual registration (A10): leaders at the other registered school may read; they may also record
   // only if the home school allowed it. Plan work and home-school decisions stay with the home school.
   if (!home && user.organisationId && HOME_LEAD_ROLES.includes(user.role)) {

@@ -147,8 +147,8 @@ describe("a school request to an LA off eSEND (T8, T13, T14, T15, T17)", () => {
   it("records the family's disagreement without blocking, and builds a pack that leaves restricted items out", async () => {
     const id = await schoolDraft();
     db.attachment.rows.push(
-      { id: "f1", pupilId: "jamie", tenantId: "schoolA", filename: "salt-report.pdf", fileType: "pdf", checksum: "abc", sensitivity: "S1", hiddenAt: null, createdAt: new Date("2026-10-01") },
-      { id: "f2", pupilId: "jamie", tenantId: "schoolA", filename: "safeguarding-note.pdf", fileType: "pdf", checksum: "def", sensitivity: "S4", hiddenAt: null, createdAt: new Date("2026-10-02") }
+      { id: "f1", pupilId: "jamie", tenantId: "schoolA", filename: "salt-report.pdf", kind: "EVIDENCE", fileType: "pdf", checksum: "abc", sensitivity: "S1", hiddenAt: null, createdAt: new Date("2026-10-01") },
+      { id: "f2", pupilId: "jamie", tenantId: "schoolA", filename: "safeguarding-note.pdf", kind: "EVIDENCE", fileType: "pdf", checksum: "def", sensitivity: "S4", hiddenAt: null, createdAt: new Date("2026-10-02") }
     );
     Object.assign(db.pupil.rows[0], { address: "Refuge, 2 Hidden Rd", addressRestricted: true });
     as(u.parentA);
@@ -215,7 +215,7 @@ describe("graduated approach record (T2)", () => {
 describe("request rules", () => {
   it("counts working days and keeps the readiness list advisory", () => {
     expect(addWorkingDays(new Date("2026-12-11T10:00:00Z"), 5).toISOString().slice(0, 10)).toBe("2026-12-18");
-    const items = readiness({ route: "R3", age: 17, sectionsDone: false, assessmentConsent: false, authorityGiven: true, aboutMe: false, parentViews: 1, linkedParents: 2, youngPersonViews: false, reviewedCycles: 0, files: 0, manual: {} });
+    const items = readiness({ route: "R3", age: 17, sectionsDone: false, assessmentConsent: false, authorityGiven: true, aboutMe: false, parentViews: 1, linkedParents: 2, youngPersonViews: false, reviewedCycles: 0, files: 0, manual: {}, documents: ["authority"] });
     expect(items.find((i) => i.key === "authority")!.status).toBe("PRESENT");
     expect(items.find((i) => i.key === "parentViews")!.note).toBe("1 of 2 parents have given views");
     expect(items.some((i) => i.key === "post16")).toBe(true);

@@ -78,7 +78,7 @@ export async function POST(req: Request) {
       needsSummary: text(b.needsSummary),
       assessmentsJson: rows(b.assessments, ["name", "score", "date", "by"]),
       outcomes: text(b.outcomes),
-      provisionJson: rows(b.provision, ["what", "who", "frequency", "groupSize", "weeks", "cost"]),
+      provisionJson: rows(b.provision, ["what", "who", "frequency", "groupSize", "weeks", "role", "sessionsPerWeek", "minutes", "externalCost", "impact"]),
       entryData: text(b.entryData),
       exitData: text(b.exitData),
       childView: text(b.childView),

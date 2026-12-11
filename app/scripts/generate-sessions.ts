@@ -7,12 +7,15 @@ import { endExpiredCovers } from "../src/lib/staff";
 import { notifyOverdue } from "../src/lib/notify";
 import { prisma } from "../src/lib/db";
 import { notifyStatutoryOverdue, queueWeeklyDigests } from "../src/lib/digest";
-import { sendRequestPrompts } from "../src/lib/requests";
+import { expireDocumentRequests, sendRequestPrompts } from "../src/lib/requests";
+import { sendAdviceReminders } from "../src/lib/advice";
 
 endExpiredCovers()
   .then(() => notifyOverdue())
   .then(() => notifyStatutoryOverdue())
   .then(() => sendRequestPrompts())
+  .then(() => sendAdviceReminders())
+  .then(() => expireDocumentRequests())
   .then(() => queueWeeklyDigests())
   .then(() => regenerateAll())
   .then((r) => console.log(`Checked ${r.pupils} pupils, created ${r.created} expected sessions.`))

@@ -20,7 +20,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (!r) throw new AuthzError("NOT_FOUND", 404);
     const pupil = await requirePupilAccess(user, r.pupilId, "read");
     if (!(await canSee(user, pupil, r))) throw new AuthzError("NOT_FOUND", 404);
-    const { blocks, manifest, title } = await packContent(pupil, r);
+    // T3: finance only for the school's leaders and the LA.
+    const includeFinance = (["SENCO", "HEADTEACHER", "SCHOOL_ADMIN"].includes(user.role) && user.organisationId === pupil.tenantId) || user.role === "LA_USER" || user.role === "LA_ADMIN";
+    const { blocks, manifest, title } = await packContent(pupil, r, { includeFinance });
     const fmt = new URL(req.url).searchParams.get("format");
     const format = fmt === "docx" ? "docx" : fmt === "manifest" ? "manifest" : "html";
     const html = toHtml(blocks, title);

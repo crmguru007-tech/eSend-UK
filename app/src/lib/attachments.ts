@@ -13,7 +13,8 @@ export const CONSENT_PURPOSES: Record<string, string> = {
   // T6: the request for assessment, per purpose and per named service (APP-04).
   ...REQUEST_CONSENT_PURPOSES,
 };
-const ALLOWED: Record<string, string[]> = { REVIEW_CONTRIBUTION: ["pdf", "docx", "png", "jpeg"], MEDIA: ["png", "jpeg"] };
+const ALLOWED: Record<string, string[]> = { REVIEW_CONTRIBUTION: ["pdf", "docx", "png", "jpeg"], MEDIA: ["png", "jpeg"], EVIDENCE: ["pdf", "docx", "png", "jpeg"], LA_LETTER: ["pdf", "docx", "png", "jpeg"], ADVICE: ["pdf", "docx"] };
+export type AttachmentKind = "REVIEW_CONTRIBUTION" | "MEDIA" | "EVIDENCE" | "LA_LETTER" | "ADVICE";
 
 export class UploadError extends Error {
   constructor(public code: string, public status = 400) {
@@ -31,7 +32,7 @@ export async function currentConsent(pupilId: string, purpose: string) {
 export async function saveAttachment(params: {
   tenantId: string;
   pupilId: string;
-  kind: "REVIEW_CONTRIBUTION" | "MEDIA";
+  kind: AttachmentKind;
   ownerId?: string | null;
   filename: string;
   bytes: Buffer;
@@ -39,6 +40,8 @@ export async function saveAttachment(params: {
   caption?: string | null;
   consentId?: string | null;
   sensitivity?: string;
+  /** T21 metadata */
+  meta?: { docType?: string | null; authorName?: string | null; reportDate?: Date | null; consentPurpose?: string | null; needArea?: string | null; thirdParty?: boolean };
 }) {
   if (!params.bytes.length) throw new UploadError("EMPTY_FILE");
   if (params.bytes.length > MAX_UPLOAD_BYTES) throw new UploadError("FILE_TOO_LARGE", 413);
@@ -64,6 +67,16 @@ export async function saveAttachment(params: {
       consentId: params.consentId ?? null,
       sensitivity: params.sensitivity ?? "S1",
       hiddenAt: null,
+      ...(params.meta
+        ? {
+            docType: params.meta.docType ?? null,
+            authorName: params.meta.authorName ?? null,
+            reportDate: params.meta.reportDate ?? null,
+            consentPurpose: params.meta.consentPurpose ?? null,
+            needArea: params.meta.needArea ?? null,
+            thirdParty: params.meta.thirdParty ?? false,
+          }
+        : {}),
     },
   });
 }

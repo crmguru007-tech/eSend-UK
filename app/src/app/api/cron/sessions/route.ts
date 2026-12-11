@@ -6,7 +6,8 @@ import { endExpiredCovers } from "@/lib/staff";
 import { deliverQueued, queueReviewReminders } from "@/lib/mail";
 import { notifyRightsDue } from "@/lib/rights";
 import { notifyStatutoryOverdue, queueWeeklyDigests } from "@/lib/digest";
-import { sendRequestPrompts } from "@/lib/requests";
+import { expireDocumentRequests, sendRequestPrompts } from "@/lib/requests";
+import { sendAdviceReminders } from "@/lib/advice";
 
 /**
  * Nightly top-up of expected sessions (C3). Call with header `Authorization: Bearer $CRON_SECRET`
@@ -35,7 +36,9 @@ export async function POST(req: Request) {
   const rightsAlerts = await step("rightsAlerts", () => notifyRightsDue());
   const statutoryAlerts = await step("statutoryAlerts", () => notifyStatutoryOverdue());
   const requestPrompts = await step("requestPrompts", () => sendRequestPrompts());
+  const adviceReminders = await step("adviceReminders", () => sendAdviceReminders());
+  const documentRequests = await step("documentRequests", () => expireDocumentRequests());
   const digests = await step("weeklyDigest", () => queueWeeklyDigests());
   const mail = await step("mail", () => deliverQueued());
-  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, digests, mail, errors }, { status: errors.length ? 207 : 200 });
+  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, digests, mail, errors }, { status: errors.length ? 207 : 200 });
 }

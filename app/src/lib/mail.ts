@@ -23,6 +23,11 @@ export const TEMPLATES = {
     text: "A safeguarding concern about a child has been raised through eSEND at a school in your area. For details, contact the school's designated safeguarding lead. This message holds no personal details by design.",
   },
   weeklyDigest: { subject: "Your eSEND week", text: "Here is what is waiting for you in eSEND." },
+  secureLink: {
+    subject: "You have been asked for information in eSEND",
+    text: "You have been asked to provide a document or advice about a child through eSEND. Open the link below. To protect the child's information we will email you a one-time code when you open it. The link works for 14 days.",
+  },
+  secureCode: { subject: "Your eSEND one-time code", text: "Your one-time code is below. It works for 10 minutes. If you did not ask for it, ignore this email." },
 
 } as const;
 export type Template = keyof typeof TEMPLATES;
@@ -95,6 +100,10 @@ const MAX_ATTEMPTS = 5;
  */
 export function emailText(template: Template, values: unknown): string {
   const t = TEMPLATES[template];
+  if (template === "secureCode") {
+    const code = values && typeof values === "object" ? String((values as Record<string, unknown>).code ?? "").replace(/\D/g, "").slice(0, 6) : "";
+    return code ? `${t.text}\n\n${code}` : t.text;
+  }
   if (template !== "weeklyDigest" || !values || typeof values !== "object") return t.text;
   const v = values as Record<string, unknown>;
   const first = typeof v.firstName === "string" ? v.firstName.replace(/[^\p{L}\p{M}' -]/gu, "").slice(0, 40) : "";

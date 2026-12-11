@@ -52,9 +52,27 @@ async function main() {
   await prisma.orgSetting.deleteMany();
   await prisma.user.deleteMany();
   await prisma.organisation.deleteMany();
+  await prisma.laDirectoryEntry.deleteMany();
 
   const la = await prisma.organisation.create({
     data: { name: "Anytown Council", type: "LA" },
+  });
+  // T12: a demo directory entry (fictional contact details).
+  await prisma.laDirectoryEntry.create({
+    data: {
+      name: "Anytown Council",
+      organisationId: la.id,
+      intakeChannel: "SECURE_EMAIL",
+      intakeEmail: "sen.requests@anytown.example",
+      postalAddress: "SEN Team, Anytown Council, Town Hall, Anytown AT1 1AA",
+      ownFormRequired: false,
+      expectedEvidenceJson: ["ep", "attainment"],
+      sendiassName: "Anytown SENDIASS",
+      sendiassPhone: "01234 000000",
+      localOfferUrl: "https://anytown.example/local-offer",
+      postcodesJson: ["AT1", "AT2"],
+      ownerName: "Demo data",
+    },
   });
   const school = await prisma.organisation.create({
     data: { name: "Anytown Example Primary", type: "SCHOOL", laId: la.id },

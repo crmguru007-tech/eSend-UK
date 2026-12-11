@@ -44,8 +44,12 @@ export const CASE_STAGE: Record<CaseStatus, { stage: string; plain: string; who:
   WITHDRAWN: { stage: "Withdrawn", plain: "The request was withdrawn. The record is kept.", who: "Nobody" },
 };
 
-/** T7: the routes a request can take (brief table 6.1). R6 (referral), R7 (paper) and R8 (re-request) come later. */
-export const REQUEST_ROUTES = ["R1", "R2", "R3", "R4", "R5", "R9"] as const;
+/**
+ * T7: the routes a request can take (brief table 6.1). R6 is a referral, never a request (T10). R8, a new
+ * request after a refusal, keeps its underlying route and links to the earlier one (T20). R7 (paper requests
+ * entered by an LA hub administrator) waits for LA screens (Option A).
+ */
+export const REQUEST_ROUTES = ["R1", "R2", "R3", "R4", "R5", "R6", "R9"] as const;
 export type RequestRoute = (typeof REQUEST_ROUTES)[number];
 
 export const ROUTE_INFO: Record<RequestRoute, { label: string; who: string; legal: string; you: string }> = {
@@ -54,14 +58,22 @@ export const ROUTE_INFO: Record<RequestRoute, { label: string; who: string; lega
   R3: { label: "Representative request", who: "A deputy, attorney or representative for a young person who lacks capacity", legal: "Statutory request on the young person's behalf (section 36)", you: "the young person" },
   R4: { label: "School or college request", who: "The headteacher or SENCo for the school", legal: "Statutory request (section 36)", you: "the pupil" },
   R5: { label: "Early years setting request", who: "The manager or SENCo of a funded early years setting", legal: "Statutory request where the setting acts for the child (to confirm with the LA)", you: "the child" },
+  R6: { label: "Bring a child to the council's attention", who: "A health or social care professional, or another professional", legal: "Not a request for assessment: the council decides whether to treat it as one after contacting the family", you: "the child" },
   R9: { label: "Detained young person request", who: "The young person, a parent, or the youth custody service", legal: "Statutory request (sections 70 to 75)", you: "the young person" },
 };
 
 export type Section = { id: string; text: string; required?: boolean };
 
 /** T7: what each route asks. Same core questions, worded for who is asking, plus route-specific ones. */
-export function routeSections(route: RequestRoute): Section[] {
+export function routeSections(route: RequestRoute, opts: { reRequest?: boolean } = {}): Section[] {
   const who = ROUTE_INFO[route].you;
+  if (route === "R6") {
+    return [
+      { id: "concern", text: "What are you worried about? What needs might the child have?", required: true },
+      { id: "involvement", text: "How do you know the child, and what is your service doing?" },
+      { id: "familyTold", text: "Have you told the family you are doing this? If not, why not?", required: true },
+    ];
+  }
   const core: Section[] = [
     { id: "about", text: route === "R2" ? "Tell the council about yourself: what you are good at and what matters to you." : `Tell the council about ${who}: strengths, interests and what matters to them.` },
     { id: "needs", text: route === "R2" ? "What do you find hard? What are your needs?" : `What does ${who} find hard? What are their needs?`, required: true },
@@ -72,6 +84,7 @@ export function routeSections(route: RequestRoute): Section[] {
   if (route === "R4" || route === "R5") core.push({ id: "spend", text: "What has the setting already put in place from its own resources (summary of the costed provision)?" });
   if (route === "R5") core.push({ id: "eyfs", text: "Early years: two-year check, EYFS observations, Portage or other early support." });
   if (route === "R9") core.push({ id: "detention", text: "Where is the young person detained, the expected release date, and the home local authority?", required: true });
+  if (opts.reRequest) core.unshift({ id: "whatIsNew", text: "The council refused an earlier request. What is new since then (new evidence, new needs, support that did not work)?", required: true });
   return core;
 }
 
@@ -134,7 +147,7 @@ export function decisionDue(receivedAt: Date) {
 }
 
 /** T15: prompts for the requester and the rights-holder. */
-export function requestPrompts(r: { status: string; submittedAt: Date | null; acknowledgedAt: Date | null; decisionDueBy: Date | null; laName?: string | null }, caseStatus: string, now = new Date()) {
+export function requestPrompts(r: { status: string; submittedAt: Date | null; acknowledgedAt: Date | null; decisionDueBy: Date | null; laName?: string | null }, caseStatus: string, now = new Date(), sendiass?: string | null) {
   const prompts: { kind: "CHASE" | "WEEK6"; text: string; message?: string }[] = [];
   if (r.status !== "SUBMITTED" || !r.submittedAt) return prompts;
   if (!r.acknowledgedAt && now >= addWorkingDays(r.submittedAt, 5)) {
@@ -148,7 +161,7 @@ export function requestPrompts(r: { status: string; submittedAt: Date | null; ac
   if (r.decisionDueBy && now >= r.decisionDueBy && undecided) {
     prompts.push({
       kind: "WEEK6",
-      text: "The council should have decided by now whether to assess. You can ask the council for its decision. Your local SENDIASS (free, impartial advice about special educational needs) can help: search for SENDIASS and your council's name.",
+      text: `The council should have decided by now whether to assess. You can ask the council for its decision. Your local SENDIASS (free, impartial advice about special educational needs) can help: ${sendiass || "search for SENDIASS and your council's name"}.`,
     });
   }
   return prompts;
@@ -168,6 +181,10 @@ export type ReadinessInput = {
   youngPersonViews: boolean;
   reviewedCycles: number;
   files: number;
+  /** readiness keys satisfied by typed documents (T21), a costed map (T3) or an attainment summary (T4) */
+  documents?: string[];
+  /** T12: items the target LA says it expects (from the directory); they count as expected */
+  expected?: string[];
   manual: Record<string, { status?: string; owner?: string; due?: string; note?: string }>;
 };
 
@@ -194,6 +211,10 @@ const MANUAL: { key: string; label: string; group: string; owner: string; level:
  * stops a request being sent (APP-04). Until the LA directory (T12) exists, the list is the national one.
  */
 export function readiness(i: ReadinessInput): ReadinessItem[] {
+  return readinessBase(i).map((x) => (i.expected?.includes(x.key) ? { ...x, level: "EXPECTED" as const } : x));
+}
+
+function readinessBase(i: ReadinessInput): ReadinessItem[] {
   const school = isSchoolRoute(i.route);
   const auto = (key: string, label: string, group: string, owner: string, present: boolean, level: ReadinessItem["level"] = "EXPECTED", note?: string): ReadinessItem => {
     const m = i.manual[key];
@@ -204,7 +225,7 @@ export function readiness(i: ReadinessInput): ReadinessItem[] {
     auto("request", "Request: the needs and why an assessment is needed", "Request and consent", "Requester", i.sectionsDone),
     auto("consent", "Consent to the request and to sharing (APP-04)", "Request and consent", "Family", i.assessmentConsent),
   ];
-  if (i.route === "R3") items.push(auto("authority", "Evidence of authority (deputyship, lasting power of attorney)", "Request and consent", "Requester", i.authorityGiven));
+  if (i.route === "R3") items.push(auto("authority", "Evidence of authority (deputyship, lasting power of attorney)", "Request and consent", "Requester", i.authorityGiven && Boolean(i.documents?.includes("authority")), "EXPECTED", i.authorityGiven && !i.documents?.includes("authority") ? "Authority described; upload a copy of the order or power of attorney" : undefined));
   items.push(auto("childViews", "All About Me: the child's views (APP-05)", "Views", "Family", i.aboutMe));
   items.push(auto("parentViews", "Parent or carer views (APP-06), one per parent if separated", "Views", "Family", i.parentViews > 0, "EXPECTED", i.linkedParents > 1 ? `${i.parentViews} of ${i.linkedParents} parents have given views` : undefined));
   if (i.age >= 16) items.push(auto("ypViews", "Young person's views and aspirations (APP-07)", "Views", "Young person", i.youngPersonViews));
@@ -213,6 +234,10 @@ export function readiness(i: ReadinessInput): ReadinessItem[] {
   for (const m of MANUAL) {
     if (m.when && !m.when(i)) continue;
     const saved = i.manual[m.key];
+    if (i.documents?.includes(m.key)) {
+      items.push({ key: m.key, label: m.label, group: m.group, owner: saved?.owner || m.owner, level: m.level, status: "PRESENT", auto: true, due: saved?.due ?? null, note: saved?.note ?? null });
+      continue;
+    }
     const status = saved?.status === "PRESENT" || saved?.status === "HELD_ELSEWHERE" || saved?.status === "NOT_APPLICABLE" ? (saved.status as ReadinessItem["status"]) : "MISSING";
     items.push({ key: m.key, label: m.label, group: m.group, owner: saved?.owner || m.owner, level: m.level, status, auto: false, due: saved?.due ?? null, note: saved?.note ?? null });
   }
