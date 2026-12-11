@@ -30,6 +30,20 @@ function evidenceMeta(form: FormData) {
   };
 }
 
+
+/** N8: the outcomes and provision items a file is evidence for; only this pupil's own items are kept. */
+async function planLinks(form: FormData, pupilId: string) {
+  const ids = (k: string) => form.getAll(k).flatMap((v) => String(v).split(",")).map((x) => x.trim()).filter(Boolean).slice(0, 30);
+  const o = ids("outcomeIds");
+  const pIds = ids("provisionIds");
+  if (!o.length && !pIds.length) return null;
+  const [outcomes, provisions] = await Promise.all([
+    o.length ? prisma.outcome.findMany({ where: { id: { in: o }, pupilId } }) : [],
+    pIds.length ? prisma.provisionItem.findMany({ where: { id: { in: pIds }, pupilId } }) : [],
+  ]);
+  return { outcomeIdsJson: outcomes.map((x) => x.id), provisionIdsJson: provisions.map((x) => x.id) };
+}
+
 /** List a pupil's files: ?pupilId=&kind=MEDIA|REVIEW_CONTRIBUTION|EVIDENCE|LA_LETTER */
 export async function GET(req: Request) {
   const user = await getSessionUser();
@@ -61,6 +75,8 @@ export async function GET(req: Request) {
         thirdParty: a.thirdParty,
         awaitingThirdPartyReview: Boolean(a.thirdParty && !a.thirdPartyReviewedAt),
         possiblyOutOfDate: possiblyOutOfDate(a.reportDate),
+        outcomeIds: (a.outcomeIdsJson as string[] | null) ?? [],
+        provisionIds: (a.provisionIdsJson as string[] | null) ?? [],
       })),
     });
   });
@@ -105,6 +121,8 @@ export async function POST(req: Request) {
           throw new AuthzError("INVALID_SENSITIVITY", 400);
         }
         const a = await saveAttachment({ tenantId: pupil.tenantId, pupilId: pupil.id, kind, filename, bytes, uploadedById: user.id, caption, consentId: consent.id, sensitivity });
+        const links = await planLinks(form, pupil.id);
+        if (links) await prisma.attachment.update({ where: { id: a.id }, data: links });
         await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType } });
         return NextResponse.json({ attachment: { id: a.id } });
       }
@@ -121,6 +139,8 @@ export async function POST(req: Request) {
           throw new AuthzError("INVALID_SENSITIVITY", 400);
         }
         const a = await saveAttachment({ tenantId: pupil.tenantId, pupilId: pupil.id, kind, filename, bytes, uploadedById: user.id, caption, sensitivity, meta });
+        const links = await planLinks(form, pupil.id);
+        if (links) await prisma.attachment.update({ where: { id: a.id }, data: links });
         await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType, docType: meta.docType, thirdParty: meta.thirdParty } });
         return NextResponse.json({ attachment: { id: a.id, possiblyOutOfDate: possiblyOutOfDate(meta.reportDate) } });
       }

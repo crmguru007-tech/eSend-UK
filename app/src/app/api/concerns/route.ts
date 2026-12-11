@@ -52,6 +52,12 @@ export async function POST(req: Request) {
     if (!mayRaise(user.role, type)) throw new AuthzError("FORBIDDEN", 403);
     const text = cleanText(body.body);
     if (!text) throw new AuthzError("BODY_REQUIRED", 400);
+    // N9: a concern about a specific provision or outcome must name one of this child's own items.
+    if (body.targetType === "ProvisionItem" || body.targetType === "Outcome") {
+      const id = String(body.targetId || "");
+      const item = body.targetType === "ProvisionItem" ? await prisma.provisionItem.findUnique({ where: { id } }) : await prisma.outcome.findUnique({ where: { id } });
+      if (!item || item.pupilId !== pupil.id) throw new AuthzError("TARGET_NOT_FOR_PUPIL", 400);
+    }
     const concern = await raiseConcern({
       pupilId: pupil.id,
       tenantId: pupil.tenantId,

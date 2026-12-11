@@ -42,11 +42,19 @@ export async function POST(req: Request) {
     const helpedBy = cleanText(b.helpedBy, 300);
     if (!ownWords && !helpedBy) throw new AuthzError("HELPED_BY_REQUIRED", 400);
     const approved = user.role === "SENCO" && user.organisationId === pupil.tenantId;
+    // N11: the child's view of progress on one outcome of their current plan.
+    let outcomeId: string | null = null;
+    if (b.outcomeId) {
+      const o = await prisma.outcome.findUnique({ where: { id: String(b.outcomeId) } });
+      if (!o || o.pupilId !== pupil.id) throw new AuthzError("OUTCOME_NOT_FOR_PUPIL", 400);
+      outcomeId = o.id;
+    }
     const entry = await prisma.pupilVoice.create({
       data: {
         pupilId: pupil.id,
         tenantId: pupil.tenantId,
         body,
+        outcomeId,
         method,
         helpedBy: helpedBy || (ownWords ? "Own words, no help" : null),
         helperUserId: ownWords ? null : user.id,

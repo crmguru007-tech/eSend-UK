@@ -10,6 +10,7 @@ import { notifyStatutoryOverdue, queueWeeklyDigests } from "../src/lib/digest";
 import { expireDocumentRequests, sendRequestPrompts } from "../src/lib/requests";
 import { sendAdviceReminders } from "../src/lib/advice";
 import { sendAmendmentDeadlineAlerts } from "../src/lib/amendment-proposals";
+import { flagExpiredStaff, flagUnassignedProvision } from "../src/lib/accountability";
 
 endExpiredCovers()
   .then(() => notifyOverdue())
@@ -18,6 +19,8 @@ endExpiredCovers()
   .then(() => sendAdviceReminders())
   .then(() => expireDocumentRequests())
   .then(() => sendAmendmentDeadlineAlerts())
+  .then(() => flagUnassignedProvision())
+  .then(() => flagExpiredStaff())
   .then(() => queueWeeklyDigests())
   .then(() => regenerateAll())
   .then((r) => console.log(`Checked ${r.pupils} pupils, created ${r.created} expected sessions.`))

@@ -51,6 +51,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       where: { id },
       data: {
         assigneeUserId,
+        // N7: a new or confirmed assignee clears the staffing flag.
+        ...(assigneeUserId ? { staffingFlagAt: null, staffingFlagReason: null } : {}),
         oversightUserId: user.id,
         scheduleJson: scheduleJson ?? undefined,
         scheduleEffective: effective,

@@ -1,5 +1,6 @@
 import { addDays, addWeeks } from "date-fns";
 import type { Prisma } from "@prisma/client";
+import { pfaDue } from "./outcome-progress";
 import { prisma } from "./db";
 import { DEFAULTS, getSettings, type Settings } from "./settings";
 import { reasonLabel } from "./delivery-reasons";
@@ -64,7 +65,8 @@ export async function assemblePack(pupilId: string, since?: Date) {
 
   return {
     pupil: { name: pupil.preferredName || pupil.legalName, yearGroup: pupil.yearGroup ?? null },
-    plan: plan ? { version: plan.versionNumber, issueDate: plan.issueDate } : null,
+    plan: plan ? { version: plan.versionNumber, issueDate: plan.issueDate, localAuthority: plan.localAuthority } : null,
+    pfaDue: pfaDue(pupil.yearGroup, pupil.dateOfBirth ? ageYears(pupil.dateOfBirth) : 0),
     aboutMe: about?.body ?? null,
     provision: provisions.map((p) => {
       const mine = deliveries.filter((d) => d.provisionItemId === p.id);
@@ -86,7 +88,17 @@ export async function assemblePack(pupilId: string, since?: Date) {
     }),
     outcomes: outcomes.map((o) => {
       const latest = ratings.filter((r) => r.outcomeId === o.id).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-      return { ref: o.itemRef, wording: o.wording, baseline: o.baseline, target: o.target, latestRating: latest?.rating ?? null, evidence: latest?.evidenceRef ?? null };
+      return {
+        ref: o.itemRef,
+        wording: o.wording,
+        baseline: o.baseline,
+        target: o.target,
+        latestRating: latest?.rating ?? null,
+        evidence: latest?.evidenceRef ?? null,
+        // N11 and N13: the child's own view beside the adults' rating, and PfA areas.
+        childViews: voice.filter((v) => v.outcomeId === o.id).map((v) => ({ at: v.createdAt, body: v.body, helpedBy: v.helpedBy })),
+        pfaTags: (o.pfaTagsJson as string[] | null) ?? [],
+      };
     }),
     // Q1/R2: restricted notes (safeguarding, location) never go into the pack; mental health notes go in as their summary.
     observations: observations

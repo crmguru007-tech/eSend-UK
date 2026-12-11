@@ -19,6 +19,10 @@ export async function logDelivery(params: {
   note?: string;
   occurredAt: Date;
   durationMinutes?: number;
+  /** N5: group size as delivered. */
+  groupSize?: number;
+  /** N6: the missed session this one makes up. */
+  makesUpSessionId?: string;
   audience?: Audience;
   autoPublishSimple?: boolean;
   sensitivity?: unknown;
@@ -56,6 +60,8 @@ export async function logDelivery(params: {
         note: params.note,
         occurredAt: params.occurredAt,
         durationMinutes: params.durationMinutes,
+        groupSize: params.groupSize,
+        makesUpSessionId: params.makesUpSessionId,
         approvalStatus,
         audience: params.audience || "STAFF",
         lateEntry,

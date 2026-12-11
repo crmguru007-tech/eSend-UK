@@ -15,10 +15,10 @@ const METHODS: [string, string][] = [
 const field = "rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm";
 
 /** H3: the pupil's own views, with how they were given and who helped. */
-export function PupilVoicePanel({ pupilId, canAdd, isPupil }: { pupilId: string; canAdd: boolean; isPupil: boolean }) {
+export function PupilVoicePanel({ pupilId, canAdd, isPupil, outcomes = [] }: { pupilId: string; canAdd: boolean; isPupil: boolean; outcomes?: { id: string; itemRef: string }[] }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ body: "", method: "SPOKEN", helpedBy: "", pupilAgrees: true });
+  const [f, setF] = useState({ body: "", method: "SPOKEN", helpedBy: "", pupilAgrees: true, outcomeId: "" });
   const [msg, setMsg] = useState<string | null>(null);
   const load = useCallback(async () => {
     const res = await fetch(`/api/pupil-voice?pupilId=${pupilId}`);
@@ -29,10 +29,10 @@ export function PupilVoicePanel({ pupilId, canAdd, isPupil }: { pupilId: string;
   }, [load]);
 
   async function save() {
-    const res = await fetch("/api/pupil-voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pupilId, ...f }) });
+    const res = await fetch("/api/pupil-voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pupilId, ...f, outcomeId: f.outcomeId || undefined }) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return setMsg(String(d.error ?? res.status).replace(/_/g, " ").toLowerCase());
-    setF({ body: "", method: "SPOKEN", helpedBy: "", pupilAgrees: true });
+    setF({ body: "", method: "SPOKEN", helpedBy: "", pupilAgrees: true, outcomeId: "" });
     setOpen(false);
     setMsg(d.entry.approvalStatus === "APPROVED" ? "Saved." : "Saved. It will be shared once the SENCo approves it.");
     void load();
@@ -59,6 +59,16 @@ export function PupilVoicePanel({ pupilId, canAdd, isPupil }: { pupilId: string;
               </option>
             ))}
           </select>
+          {outcomes.length > 0 && (
+            <select className={field} value={f.outcomeId} onChange={(e) => setF({ ...f, outcomeId: e.target.value })}>
+              <option value="">{isPupil ? "About everything" : "Not about one outcome"}</option>
+              {outcomes.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {isPupil ? `About my goal ${o.itemRef}` : `About outcome ${o.itemRef}`}
+                </option>
+              ))}
+            </select>
+          )}
           {!isPupil && (
             <>
               <input className={`${field} w-full`} placeholder="Who helped, and how (e.g. 'TA wrote down what they said')" value={f.helpedBy} onChange={(e) => setF({ ...f, helpedBy: e.target.value })} />

@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { blockedPupilIds } from "@/lib/authz";
 import { homeForRole, OVERSIGHT_ROLES } from "@/lib/nav";
 import { ACTION_ESCALATION_DAYS, GAP_ESCALATION_DAYS, schoolOversight } from "@/lib/oversight";
+import { provisionNeedingStaff } from "@/lib/accountability";
 import { AccessDenied } from "@/components/ui/AccessDenied";
 import { Badge, Card, Stat } from "@/components/ui/primitives";
 
@@ -13,7 +14,10 @@ export default async function OversightPage() {
   if (!OVERSIGHT_ROLES.includes(user.role) || !user.organisationId) {
     return <AccessDenied homeHref={homeForRole(user.role)} message="Escalations are for the headteacher and SENCo." />;
   }
-  const { escalatedActions, persistentGaps, overdueConcerns } = await schoolOversight(user.organisationId, new Date(), await blockedPupilIds(user.id));
+  const blocked = await blockedPupilIds(user.id);
+  const { escalatedActions, persistentGaps, overdueConcerns } = await schoolOversight(user.organisationId, new Date(), blocked);
+  // N3 and N7: provision on a plan in force that no one is delivering.
+  const needStaff = (await provisionNeedingStaff(user.organisationId)).filter((p) => !blocked.includes(p.pupilId));
   const day = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
   return (
     <div className="rise-in mx-auto max-w-4xl space-y-6">
@@ -24,10 +28,11 @@ export default async function OversightPage() {
           Actions escalated or more than {ACTION_ESCALATION_DAYS} days overdue, sessions unrecorded for more than {GAP_ESCALATION_DAYS} days, and concerns past their response date.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Escalated actions" value={escalatedActions.length} tone={escalatedActions.length ? "danger" : "ok"} />
         <Stat label="Pupils with old gaps" value={persistentGaps.length} tone={persistentGaps.length ? "danger" : "ok"} />
         <Stat label="Overdue concerns" value={overdueConcerns.length} tone={overdueConcerns.length ? "danger" : "ok"} />
+        <Stat label="Provision with no one delivering it" value={needStaff.length} tone={needStaff.length ? "danger" : "ok"} />
       </div>
       <Section title="Actions">
         {escalatedActions.map((a) => (
@@ -41,6 +46,14 @@ export default async function OversightPage() {
         {persistentGaps.map((g) => (
           <Row key={g.pupilId} href={`/app/pupils/${g.pupilId}`}>
             <strong>{g.pupilName}</strong> · {g.count} session(s) with no record, oldest {day(g.oldest)}
+          </Row>
+        ))}
+      </Section>
+      <Section title="Provision with no one delivering it">
+        {needStaff.map((p) => (
+          <Row key={p.id} href={`/app/pupils/${p.pupilId}`}>
+            <strong>{p.pupil}</strong> · {p.itemRef} · {p.why}
+            {p.area !== "EDUCATION" && <> · {p.area === "HEALTH" ? "health provision: tell the health lead" : "social care provision: tell the social care lead"}</>}
           </Row>
         ))}
       </Section>

@@ -44,7 +44,10 @@ import { AttainmentPanel } from "@/components/pupils/AttainmentPanel";
 import { AdvicePanel } from "@/components/pupils/AdvicePanel";
 import { CaseLinksPanel, ChronologyPanel, LegalHoldPanel } from "@/components/pupils/CaseRecordPanels";
 import { ProposalsPanel } from "@/components/pupils/ProposalsPanel";
+import { SpecificityPanel } from "@/components/pupils/SpecificityPanel";
+import { OutcomeProgressPanel } from "@/components/pupils/OutcomeProgressPanel";
 import { activeLink } from "@/lib/advice";
+import { officialPlanLine } from "@/lib/plan-banner";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -113,8 +116,14 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
     where: { pupilId: id, ...(family ? { status: "CURRENT" as const } : {}) },
     orderBy: { versionNumber: "desc" },
   });
+  // N6: a missed session that has been made up is no longer a gap.
+  const makeUps = await prisma.deliveryRecord.findMany({
+    where: { pupilId: id, makesUpSessionId: { not: null }, approvalStatus: { notIn: ["WITHDRAWN", "REJECTED"] } },
+    select: { makesUpSessionId: true, occurredAt: true },
+  });
+  const madeUpOn = new Map(makeUps.map((m) => [m.makesUpSessionId!, m.occurredAt]));
   const gaps = await prisma.expectedSession.count({
-    where: { pupilId: id, status: "NO_RECORD", endsAt: { lt: new Date() } },
+    where: { pupilId: id, status: "NO_RECORD", endsAt: { lt: new Date() }, ...(madeUpOn.size ? { id: { notIn: [...madeUpOn.keys()] } } : {}) },
   });
   const isStaff = !family && !["LA_USER", "LA_ADMIN"].includes(user.role);
   const leadsReview = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN"].includes(user.role) && user.organisationId === pupil.tenantId;
@@ -141,6 +150,11 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
     : [];
   const outcomeRows = currentPlan ? await prisma.outcome.findMany({ where: { pupilId: id, planVersionId: currentPlan.id } }) : [];
   const outcomeOptions = outcomeRows.map((o) => ({ id: o.id, itemRef: o.itemRef }));
+  // N8: evidence and photos can be linked to an outcome or provision of the plan in force.
+  const planLinkOptions = [
+    ...outcomeRows.map((o) => ({ kind: "outcome" as const, id: o.id, label: `outcome ${o.itemRef}` })),
+    ...provisions.filter((p) => !p.isSchoolOnly).map((p) => ({ kind: "provision" as const, id: p.id, label: `provision ${p.itemRef}` })),
+  ];
   const isSenco = user.role === "SENCO" && user.organisationId === pupil.tenantId;
   // G2: progress ratings per outcome. Staff see pending ones too; families and the council see approved ratings only.
   const ratingRows = outcomeRows.length
@@ -223,6 +237,12 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
         }))}
       />
 
+      {currentPlan && (
+        <Card className="border-indigo-200 bg-indigo-50/60 p-4 text-sm">
+          <p className="font-semibold text-indigo-950">{officialPlanLine(currentPlan)}</p>
+          <p className="mt-1 text-indigo-950/80">Sections B (needs), F (special educational provision) and I (placement) are legally binding. School records shown on this page are not part of the plan.</p>
+        </Card>
+      )}
       <PlanSections sections={planSections} hidden={hiddenSections} />
 
       <PupilAccessPanel pupilId={id} canManage={manageAccess} />
@@ -306,10 +326,13 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
         }))}
       />
 
+      <OutcomeProgressPanel pupilId={id} />
+      {((["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <SpecificityPanel pupilId={id} />}
+
       {isStaff && (
         <GapsAndActions
           pupilId={id}
-          gaps={gapList.map((g) => ({ id: g.id, startsAt: g.startsAt.toISOString(), provisionRef: g.provisionItem.itemRef }))}
+          gaps={gapList.map((g) => ({ id: g.id, startsAt: g.startsAt.toISOString(), provisionRef: g.provisionItem.itemRef, provisionItemId: g.provisionItemId, madeUpOn: madeUpOn.get(g.id)?.toISOString() ?? null }))}
         />
       )}
 
@@ -331,10 +354,14 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
           (["SENCO", "HEADTEACHER", "DPO"].includes(user.role) && user.organisationId === pupil.tenantId)
         }
         canEscalate={["SENCO", "HEADTEACHER", "DPO", "SCHOOL_ADMIN"].includes(user.role) && user.organisationId === pupil.tenantId}
+        targets={[
+          ...provisions.filter((p) => !p.isSchoolOnly).map((p) => ({ type: "ProvisionItem" as const, id: p.id, label: `provision ${p.itemRef}` })),
+          ...outcomeRows.map((o) => ({ type: "Outcome" as const, id: o.id, label: `outcome ${o.itemRef}` })),
+        ]}
       />
 
-      <PupilVoicePanel pupilId={id} canAdd={user.role === "PUPIL" || (isStaff && user.organisationId === pupil.tenantId)} isPupil={user.role === "PUPIL"} />
-      {user.role !== "PUPIL" && <MediaPanel pupilId={id} canUpload={isStaff && user.organisationId === pupil.tenantId} />}
+      <PupilVoicePanel pupilId={id} canAdd={user.role === "PUPIL" || (isStaff && user.organisationId === pupil.tenantId)} isPupil={user.role === "PUPIL"} outcomes={outcomeOptions} />
+      {user.role !== "PUPIL" && <MediaPanel pupilId={id} canUpload={isStaff && user.organisationId === pupil.tenantId} links={planLinkOptions} />}
 
       <ReviewsPanel
         pupilId={id}
@@ -352,6 +379,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
           pupilId={id}
           canAdd={user.role === "PARENT" || (isStaff && user.organisationId === pupil.tenantId)}
           isLa={["LA_USER", "LA_ADMIN"].includes(user.role)}
+          links={planLinkOptions}
         />
       )}
       <AdvicePanel pupilId={id} />

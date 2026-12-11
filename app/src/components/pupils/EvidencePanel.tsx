@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { PlanLink } from "./MediaPanel";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { DOC_TYPES, NEED_AREAS, NEED_LABELS } from "@/lib/documents";
 
@@ -26,7 +27,7 @@ const DOC_OPTIONS = Object.entries(DOC_TYPES).filter(([k]) => k !== "LA_LETTER")
  * T21 and T22: typed evidence for the request and advice, and asking someone without an account for a
  * document by a secure link. Third-party reports stay with the uploader and the council until reviewed.
  */
-export function EvidencePanel({ pupilId, canAdd, isLa }: { pupilId: string; canAdd: boolean; isLa: boolean }) {
+export function EvidencePanel({ pupilId, canAdd, isLa, links = [] }: { pupilId: string; canAdd: boolean; isLa: boolean; links?: PlanLink[] }) {
   const [files, setFiles] = useState<Evidence[]>([]);
   const [asks, setAsks] = useState<DocRequest[]>([]);
   const [canAsk, setCanAsk] = useState(false);
@@ -88,7 +89,7 @@ export function EvidencePanel({ pupilId, canAdd, isLa }: { pupilId: string; canA
           </ul>
         </Card>
       )}
-      {canAdd && <AddEvidence pupilId={pupilId} onDone={(m) => { setMsg(m); void load(); }} />}
+      {canAdd && <AddEvidence pupilId={pupilId} links={links} onDone={(m) => { setMsg(m); void load(); }} />}
       {canAsk && (
         <Card className="space-y-2 p-4 text-sm">
           <h3 className="font-medium">Ask for a document</h3>
@@ -120,7 +121,8 @@ export function EvidencePanel({ pupilId, canAdd, isLa }: { pupilId: string; canA
   );
 }
 
-function AddEvidence({ pupilId, onDone }: { pupilId: string; onDone: (m: string) => void }) {
+function AddEvidence({ pupilId, onDone, links }: { pupilId: string; onDone: (m: string) => void; links: PlanLink[] }) {
+  const [linkId, setLinkId] = useState("");
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [f, setF] = useState({ docType: "", authorName: "", reportDate: "", needArea: "", thirdParty: false });
@@ -137,6 +139,8 @@ function AddEvidence({ pupilId, onDone }: { pupilId: string; onDone: (m: string)
     form.set("pupilId", pupilId);
     form.set("file", file);
     for (const [k, v] of Object.entries(f)) if (v !== "" && v !== false) form.set(k, String(v));
+    const l = links.find((x) => x.id === linkId);
+    if (l) form.set(l.kind === "outcome" ? "outcomeIds" : "provisionIds", l.id);
     const r = await fetch("/api/attachments", { method: "POST", body: form });
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
@@ -167,6 +171,16 @@ function AddEvidence({ pupilId, onDone }: { pupilId: string; onDone: (m: string)
           <input type="date" className={field} value={f.reportDate} onChange={(e) => setF({ ...f, reportDate: e.target.value })} />
         </label>
       </div>
+{links.length > 0 && (
+            <select className="rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm" value={linkId} onChange={(e) => setLinkId(e.target.value)} aria-label="Linked to">
+              <option value="">Not linked to the plan</option>
+              {links.map((l) => (
+                <option key={l.id} value={l.id}>
+                  Shows progress on {l.label}
+                </option>
+              ))}
+            </select>
+          )}
       <select className={field} value={f.needArea} onChange={(e) => setF({ ...f, needArea: e.target.value })} aria-label="Area of need">
         <option value="">Area of need (optional)</option>
         {NEED_AREAS.map((n) => (

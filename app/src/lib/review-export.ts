@@ -1,3 +1,5 @@
+import { officialPlanLine } from "./plan-banner";
+import { PFA_LABELS } from "./outcome-progress-labels";
 import { strToU8, zipSync } from "fflate";
 import { ratingLabel } from "./ratings";
 import { DECISION_RIGHTS, OUTCOME_PROGRESS, PROVISION_EFFECTIVE, RECOMMENDATION_LABELS, type MeetingRecord, type Recommendation } from "./review-rules";
@@ -12,13 +14,14 @@ export type Block = { h: 1 | 2 | 3; text: string } | { p: string } | { table: { 
 
 type Snapshot = {
   pupil?: { name?: string; yearGroup?: string | null };
-  plan?: { version?: number; issueDate?: string | null } | null;
+  plan?: { version?: number; issueDate?: string | null; localAuthority?: string | null } | null;
+  pfaDue?: boolean;
   meetingDate?: string | null;
   frozenAt?: string;
   label?: string;
   aboutMe?: string | null;
   provision?: { ref: string; wording: string; frequency: string | null; delivered: number; notDelivered: number; reasons: string[]; rateText?: string | null; gapGroups?: string[] }[];
-  outcomes?: { ref: string; wording: string; baseline: string | null; target: string | null; latestRating: string | null }[];
+  outcomes?: { ref: string; wording: string; baseline: string | null; target: string | null; latestRating: string | null; childViews?: { at: string; body: string; helpedBy: string | null }[]; pfaTags?: string[] }[];
   observations?: { at: string; body: string }[];
   pupilVoice?: { at: string; body: string; method?: string; helpedBy?: string | null }[];
   contributions?: { from: string; kind: string; receivedAt: string | null; body: string | null }[];
@@ -34,6 +37,7 @@ export function packBlocks(s: Snapshot): Block[] {
   const b: Block[] = [{ h: 1, text: `Annual review pack: ${s.pupil?.name ?? "pupil"}` }];
   b.push({ p: `Year group: ${s.pupil?.yearGroup ?? "not recorded"}. Review meeting: ${day(s.meetingDate)}. Plan version ${s.plan?.version ?? "unknown"}, issued ${day(s.plan?.issueDate)}.` });
   b.push({ p: `Circulated ${day(s.frozenAt)}. ${s.label ?? ""}`.trim() });
+  if (s.plan?.version) b.push({ p: `${officialPlanLine({ versionNumber: s.plan.version, issueDate: s.plan.issueDate, localAuthority: s.plan.localAuthority })} Sections B, F and I are legally binding.` });
   if (s.aboutMe) b.push({ h: 2, text: "About me" }, { p: s.aboutMe });
   if (s.pupilVoice?.length) {
     b.push({ h: 2, text: "My views" });
@@ -62,6 +66,20 @@ export function packBlocks(s: Snapshot): Block[] {
       rows: (s.outcomes ?? []).map((o) => [o.ref, o.wording, o.baseline ?? "", o.target ?? "", o.latestRating ? ratingLabel(o.latestRating) : "not yet rated"]),
     },
   });
+  const views = (s.outcomes ?? []).filter((o) => o.childViews?.length);
+  if (views.length) {
+    b.push({ h: 3, text: "What I think about my progress" });
+    for (const o of views) for (const v of o.childViews ?? []) b.push({ p: `${o.ref}, ${day(v.at)}${v.helpedBy ? ` (with help from ${v.helpedBy})` : ""}: ${v.body}` });
+  }
+  if (s.pfaDue) {
+    b.push({ h: 3, text: "Preparing for adulthood" });
+    for (const [tag, label] of Object.entries(PFA_LABELS)) {
+      const mine = (s.outcomes ?? []).filter((o) => o.pfaTags?.includes(tag));
+      b.push({ p: `${label}: ${mine.length ? mine.map((o) => o.ref).join(", ") : "no outcomes yet. The review should discuss this area."}` });
+    }
+    const untagged = (s.outcomes ?? []).filter((o) => !o.pfaTags?.length);
+    if (untagged.length) b.push({ p: `Not yet linked to a preparing-for-adulthood area: ${untagged.map((o) => o.ref).join(", ")}.` });
+  }
   if (s.observations?.length) {
     b.push({ h: 2, text: "Approved observations" });
     for (const o of s.observations) b.push({ p: `${day(o.at)}: ${o.body}` });

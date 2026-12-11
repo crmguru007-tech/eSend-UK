@@ -35,6 +35,21 @@ export async function POST(req: Request) {
       expectedSessionId = session.id;
     }
     if (!STATUSES.includes(body.status)) throw new AuthzError("INVALID_STATUS", 400);
+    // N6: a make-up session links to one missed session of the same provision, not already made up.
+    let makesUpSessionId: string | undefined;
+    if (body.makesUpSessionId) {
+      if (expectedSessionId || body.status !== "DELIVERED") throw new AuthzError("MAKE_UP_MUST_BE_EXTRA_AND_DELIVERED", 400);
+      const missed = await prisma.expectedSession.findUnique({ where: { id: String(body.makesUpSessionId) } });
+      if (!missed || missed.provisionItemId !== provision.id || missed.startsAt > new Date()) throw new AuthzError("NOT_A_MISSED_SESSION", 400);
+      const rec = await prisma.deliveryRecord.findFirst({ where: { expectedSessionId: missed.id } });
+      if (rec && (rec.status === "DELIVERED" || rec.status === "ALTERED")) throw new AuthzError("NOT_A_MISSED_SESSION", 400);
+      if (await prisma.deliveryRecord.findFirst({ where: { makesUpSessionId: missed.id } })) throw new AuthzError("ALREADY_MADE_UP", 409);
+      makesUpSessionId = missed.id;
+    }
+    // N5: minutes and group size default from the schedule and can be changed.
+    const schedule = (provision.scheduleJson ?? {}) as { durationMinutes?: number; groupSize?: number };
+    const minutes = Number.isFinite(body.durationMinutes) ? Number(body.durationMinutes) : schedule.durationMinutes;
+    const groupSize = Number.isInteger(body.groupSize) && body.groupSize > 0 && body.groupSize <= 60 ? Number(body.groupSize) : schedule.groupSize;
 
     try {
       const record = await logDelivery({
@@ -49,7 +64,9 @@ export async function POST(req: Request) {
         reason: typeof body.reason === "string" ? body.reason : undefined,
         note: typeof body.note === "string" ? body.note : undefined,
         occurredAt: new Date(body.occurredAt || Date.now()),
-        durationMinutes: Number.isFinite(body.durationMinutes) ? body.durationMinutes : undefined,
+        durationMinutes: minutes,
+        groupSize,
+        makesUpSessionId,
         audience: AUDIENCES.includes(body.audience) ? body.audience : undefined,
         autoPublishSimple: body.autoPublishSimple === false ? false : undefined,
         sensitivity: body.sensitivity,

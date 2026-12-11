@@ -87,7 +87,7 @@ export default function MyDayPage() {
         reason: status === "DELIVERED" ? undefined : reason,
         note: note || undefined,
         occurredAt: s.startsAt,
-        durationMinutes: 30,
+        // N5: minutes and group size come from the provision's schedule unless changed.
       }),
     });
     const data = await res.json();

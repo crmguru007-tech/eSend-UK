@@ -337,6 +337,11 @@ model ProvisionItem {
   scheduleJson       Json?
   scheduleEffective  DateTime?
   recordingFrequency String?
+  /// N7: set when the assigned member of staff leaves or loses access; cleared on reassignment.
+  staffingFlagAt     DateTime?
+  staffingFlagReason String?
+  /// N3: when the "still unassigned 10 school days after activation" alert went out.
+  unassignedAlertAt  DateTime?
   createdAt          DateTime          @default(now())
   expectedSessions   ExpectedSession[]
   deliveryRecords    DeliveryRecord[]
@@ -356,6 +361,8 @@ model Outcome {
   measureMethod    String?
   evidenceRequired String?
   reviewDate       DateTime?
+  /// N13: preparing-for-adulthood areas (school metadata; never changes the plan wording).
+  pfaTagsJson      Json?
   ratings          OutcomeRating[]
 }
 
@@ -365,6 +372,8 @@ model OutcomeRating {
   outcome      Outcome        @relation(fields: [outcomeId], references: [id])
   rating       String
   evidenceRef  String
+  /// N10: the step this rating cites, if any.
+  stepId       String?
   proposedById String
   status       ApprovalStatus @default(SUBMITTED)
   approvedById String?
@@ -420,6 +429,10 @@ model DeliveryRecord {
   note              String?
   occurredAt        DateTime
   durationMinutes   Int?
+  /// N5: group size as delivered (defaults from the schedule).
+  groupSize         Int?
+  /// N6: this session makes up a missed one (the missed expected session's id).
+  makesUpSessionId  String?          @unique
   approvalStatus    ApprovalStatus   @default(SUBMITTED)
   audience          Audience         @default(STAFF)
   version           Int              @default(1)
@@ -796,12 +809,34 @@ model CaseHold {
   @@index([pupilId])
 }
 
+/// N10: steps towards an outcome agreed with the family and child. School records; never change the plan.
+model OutcomeStep {
+  id               String    @id @default(cuid())
+  outcomeId        String
+  pupilId          String
+  tenantId         String
+  wording          String
+  targetDate       DateTime?
+  /// NOT_STARTED, IN_PROGRESS, ACHIEVED, DROPPED
+  status           String    @default("NOT_STARTED")
+  agreedWithFamily Boolean   @default(false)
+  agreedWithChild  Boolean   @default(false)
+  position         Int       @default(0)
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([outcomeId])
+}
+
 /// The pupil's own views (H3), with how they were captured and who helped.
 model PupilVoice {
   id             String         @id @default(cuid())
   pupilId        String
   tenantId       String
   body           String
+  /// N11: the outcome this is the child's view of, if any.
+  outcomeId      String?
   /// SPOKEN, WRITTEN, SYMBOLS, DRAWING, SIGNED or OTHER.
   method         String
   /// "Own words, no help" or who helped and how, e.g. "TA scribed".
@@ -913,6 +948,9 @@ model Attachment {
   thirdParty             Boolean   @default(false)
   thirdPartyReviewedAt   DateTime?
   thirdPartyReviewedById String?
+  /// N8: outcomes and provision items this evidence shows (ids).
+  outcomeIdsJson         Json?
+  provisionIdsJson       Json?
   createdAt              DateTime  @default(now())
 
   @@index([pupilId, kind])

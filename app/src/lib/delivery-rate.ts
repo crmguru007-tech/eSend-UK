@@ -55,6 +55,8 @@ export type ItemRate = {
   percent: number | null;
   /** "34 of 38 sessions (89%)" */
   text: string;
+  /** N6: missed sessions later made up (counted once, as delivered). */
+  recovered: number;
   gaps: { group: GapGroup; label: string; count: number }[];
 };
 
@@ -64,18 +66,26 @@ export function rateText(delivered: number, expected: number) {
 }
 
 type Session = { id: string; provisionItemId: string; status: string };
-type Record_ = { expectedSessionId: string | null; status: string; reason: string | null; approvalStatus: string };
+type Record_ = { expectedSessionId: string | null; status: string; reason: string | null; approvalStatus: string; makesUpSessionId?: string | null };
 
 /** Pure calculation, kept apart from the database so the rules are easy to test. */
 export function computeRates(items: { id: string; itemRef: string }[], sessions: Session[], records: Record_[], publishedOnly: boolean): ItemRate[] {
+  const madeUp = new Map(records.filter((r) => r.makesUpSessionId && r.approvalStatus !== "WITHDRAWN" && r.approvalStatus !== "REJECTED" && COUNTS_AS_DELIVERED.has(r.status)).map((r) => [r.makesUpSessionId!, r]));
   const bySession = new Map(records.filter((r) => r.expectedSessionId && r.approvalStatus !== "WITHDRAWN" && r.approvalStatus !== "REJECTED").map((r) => [r.expectedSessionId!, r]));
   return items.map((item) => {
     const mine = sessions.filter((s) => s.provisionItemId === item.id);
     let delivered = 0;
+    let recovered = 0;
     const counts = new Map<GapGroup, number>();
     const add = (g: GapGroup) => counts.set(g, (counts.get(g) ?? 0) + 1);
     for (const s of mine) {
       const r = bySession.get(s.id);
+      const makeUp = madeUp.get(s.id);
+      if ((!r || !COUNTS_AS_DELIVERED.has(r.status)) && makeUp && (!publishedOnly || PUBLISHED.has(makeUp.approvalStatus))) {
+        delivered++;
+        recovered++;
+        continue;
+      }
       if (!r) {
         add(publishedOnly ? "NOT_CONFIRMED" : "NOT_RECORDED");
         continue;
@@ -95,7 +105,8 @@ export function computeRates(items: { id: string; itemRef: string }[], sessions:
       expected,
       delivered,
       percent: expected ? Math.round((delivered / expected) * 100) : null,
-      text: rateText(delivered, expected),
+      text: rateText(delivered, expected) + (recovered ? `, ${recovered} made up` : ""),
+      recovered,
       gaps: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([group, count]) => ({ group, label: GAP_GROUPS[group], count })),
     };
   });
@@ -119,8 +130,8 @@ export async function deliveryRates(pupilId: string, planVersionId: string | nul
   });
   const records = sessions.length
     ? await prisma.deliveryRecord.findMany({
-        where: { expectedSessionId: { in: sessions.map((s) => s.id) } },
-        select: { expectedSessionId: true, status: true, reason: true, approvalStatus: true },
+        where: { OR: [{ expectedSessionId: { in: sessions.map((s) => s.id) } }, { makesUpSessionId: { in: sessions.map((s) => s.id) } }] },
+        select: { expectedSessionId: true, status: true, reason: true, approvalStatus: true, makesUpSessionId: true },
       })
     : [];
   return { term, from, to, items: computeRates(items, sessions, records, opts.publishedOnly) };

@@ -57,6 +57,7 @@ async function purgePupil(pupilId: string) {
   const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
   await prisma.$transaction(async (tx) => {
     n("recordHistory", await tx.recordHistory.deleteMany({ where: { OR: [{ deliveryRecordId: { in: ids(deliveries) } }, { observationId: { in: ids(observations) } }] } }));
+    n("outcomeStep", await tx.outcomeStep.deleteMany({ where: { pupilId } }));
     n("outcomeRating", await tx.outcomeRating.deleteMany({ where: { outcomeId: { in: ids(outcomes) } } }));
     n("reviewContribution", await tx.reviewContribution.deleteMany({ where: { reviewPackId: { in: ids(packs) } } }));
     n("reviewQuestionnaire", await tx.reviewQuestionnaire.deleteMany({ where: { pupilId } }));
