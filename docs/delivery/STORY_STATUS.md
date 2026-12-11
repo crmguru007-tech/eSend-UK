@@ -221,7 +221,38 @@ Covered by `src/test/release2.test.ts` (8 tests), `src/test/requests.test.ts` (9
 | T15 Chase and next-step prompts | Done | Nightly: after 5 working days without an acknowledgement the requester is prompted with a pre-written message; after the 6-week date with no decision, the family and requester are told and pointed to SENDIASS. Bank holidays are not yet counted. |
 | T17 Family tracker | Done | Stage, plain-English meaning, who is doing what and the next due date, for the family, the school and the LA. |
 | T18 Duplicate detection | Done | One open request per child (a second links to the first). Other children in the same LA with the same name and date of birth, UPN or address are flagged to the school and LA, not the family. No NHS number field yet. |
-| T3, T4, T10, T12, T16, T19 to T22 | Not started | Deferred: costed provision map, attainment summary, R6 referrals, LA directory (needs Q29), recording LA letters, rights switch extension, re-request, typed documents, document requests. |
+| T3, T4, T10, T12, T16, T19 to T22 | Done in release 3 | See below. |
+
+### Release 3: the rest of the request journey, advice for the assessment, and council pieces after issue
+
+Covered by `src/test/release3.test.ts` (17 tests), `src/test/council-proposals.test.ts` (7 tests) and `scripts/smoke-release3.mjs` (50 of 50 checks on a real Postgres 16 database, with uploads going through a ClamAV-protocol scanner). The release 1 (40), release 2 (33) and original (74) smokes still pass. Kept locally; not yet pushed.
+
+| Story | Status | Notes |
+|---|---|---|
+| T3 Costed provision map | Done | Built from the graduated approach rows: who delivers it, sessions a week, minutes, weeks, group size and bought-in cost. Hourly rates and the notional threshold are school settings (placeholders: TA 18, teacher 45, SENCo 50, specialist 60, threshold 6,000). School and LA only; added to the pack for them. |
+| T4 Attainment, progress and attendance | Done | Subjects with dated data points (a gap is shown until there are three), attendance, absences, suspensions, exclusions, part-time timetable, behaviour. Physical interventions are restricted (S4) to the safeguarding lead. |
+| T7 Request routes R6 and R8 | Done | R6: health, social care and other professionals bring a child to the LA's attention under section 24. It never starts the 6-week clock, moves an idle case to Referral only, and the referrer sees acknowledgement and considering or not proceeding only. R8: after a refusal, a new request links the earlier one and asks what is new first. R7 (paper) is later. |
+| T10 Professional referral | Done | As R6 above; the school is told and can still make its own request. |
+| T12 LA directory | Done (data to confirm) | Intake route, secure email, portal, postal address, own form, usually expected evidence, SENDIASS, local offer, postcode districts, who keeps it and when it was checked. Platform admin edits on the System page; a request suggests the LA from the child's postcode. Real entries need Q29. |
+| T13 Request pack | Partial | Now includes typed evidence with dates and authors, attainment, the costed map (school and LA), the earlier request for a re-request, the LA's own form note and the directory recipient. Still not: one bookmarked PDF/A. |
+| T16 LA letters | Done | Acknowledgement, considering, decisions to assess or not and to issue or not, and not proceeding with a referral. A file and the date on the letter (suggested from the file name, confirmed by the person). Off eSEND, the requester, family or school records them, labelled "reported by requester", and the case moves on; on eSEND, the LA records its own. |
+| T19 Rights switch and request consent | Done | Consent counts for the request only if given after the rights decision; the rights-holder is told to give their own. |
+| T21 Typed evidence | Done | Document type, author, date (flagged after 12 months), area of need and third-party flag. Third-party reports are seen by the uploader and the LA only until the LA reviews them. Readiness picks up typed documents. |
+| T22 Document requests by secure link | Done | SENCo, head or LA ask a named person for a named document. A 14-day link, then a 6-digit emailed code (one a minute, 10 minutes, 5 tries), then upload. The link is spent after use; open requests expire with their links. |
+| U1 Who coordinates advice | Done | The LA on eSEND; otherwise the school's SENCo or head, or the requester. |
+| U2 Advisers without an account | Done | Secure link with a one-time code, the child's name, age and About Me, the advice template and submit. |
+| U3 Locked, versioned advice | Done | Submitted advice is locked; changes asked for make a new version. Shared with the family and other advisers once submitted, unless a hold is recorded. |
+| U4 Reminders and escalation | Done | Weeks 2, 4 and 5; overdue goes to the service lead at 5 working days and the LA admin at 10. |
+| U7 Statutory advice set | Done | Educational (from the school's head or SENCo), psychological, health, social care; preparing for adulthood from Year 9; a qualified teacher of the deaf or visually impaired when flagged, and their input is needed in the educational advice; MOD offered for armed forces families. Existing advice can be used when the adviser, LA and rights-holder all agree. Family nominations recorded with an outcome and reason. |
+| U8 Service directory | Done | LA admin lists services with a lead; statutory requests go to them, and what has no service is listed. |
+| U13 Case links | Done | Time-limited links for outside professionals (read, provision, or advice only), with a basis and an end date within two years; ending needs a reason. Advisers with an account see only the advice task. |
+| Chronology (APP-12) | Done | Built from requests, letters, advice, graduated cycles, plans, reviews and case history, plus entries added by hand. |
+| U5, U6, U9 to U11 | Not started | Deferred as agreed. |
+| P1 Proposed amendments as a change set | Done | Each change keeps the old wording, the new wording, its reason and linked evidence. Hidden from everyone but LA authors until served. |
+| P2 Serve with a 15-day window | Done | The day served is day 1; the amended plan cannot be issued before the window ends. The family comments, asks for a meeting or asks for a setting (with its type); the current school and any eSEND school the family names are consulted, and a consulted school sees only the changes, not the record. |
+| P3 8-week deadline and outcome | Done | Deadline shown from serving, with alerts 2 weeks before and when passed. The amended plan, or a notice that it will not be amended, goes to the family, the settings and the named health commissioning body with appeal and mediation information and SENDIASS. Direct issue from the J1 editor is still allowed (for corrections and Tribunal orders). |
+| P7 Legal hold on the whole case | Done | Mediation, appeal or other dispute; placed by the school's DPO, SENCo or head or the LA; lifted only by the DPO or LA admin with a reason. Disposal and withdrawn-media deletion are refused while it applies. |
+| P4 to P6, P8, P9 | Not started | Wait on the pilot LA decision (Option A or B). |
 
 ## Questions for the stakeholder or previous owner
 
