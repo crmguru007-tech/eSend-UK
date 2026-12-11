@@ -43,6 +43,7 @@ export async function flagUnassignedProvision(now = new Date()) {
   const closedBy = new Map<string, Set<string>>();
   for (const plan of plans) {
     const activated = plan.issueDate ?? plan.createdAt;
+    if (!activated) continue;
     if (!closedBy.has(plan.tenantId)) closedBy.set(plan.tenantId, await closedDays(plan.tenantId));
     if (addSchoolDays(activated, UNASSIGNED_SCHOOL_DAYS, closedBy.get(plan.tenantId)!) > now) continue;
     const items = await prisma.provisionItem.findMany({ where: { planVersionId: plan.id, assigneeUserId: null, unassignedAlertAt: null } });
