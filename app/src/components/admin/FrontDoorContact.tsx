@@ -21,7 +21,7 @@ const FIELDS: { kind: Kind; label: string; help: string; placeholder: string }[]
   {
     kind: "virtualSchool",
     label: "Virtual School Head",
-    help: "When a school marks a pupil as looked after or previously looked after, the Virtual School gets an email (Children and Families Act 2014 s.20). The email names no child.",
+    help: "When a school marks a pupil as looked after or previously looked after, the Virtual School gets an email (Children Act 1989 s22(3B) and s23ZZA). The email names no child.",
     placeholder: "virtualschool@council.gov.uk",
   },
 ];
