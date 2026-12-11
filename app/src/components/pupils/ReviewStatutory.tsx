@@ -1,5 +1,6 @@
 "use client";
 
+import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button } from "@/components/ui/primitives";
 
@@ -100,6 +101,7 @@ export function ReviewStatutory({ packId, staff }: { packId: string; staff: { id
             )}
             {d.canManage && d.invitations.some((i) => !i.sentAt) && (
               <div className="flex flex-wrap items-center gap-2">
+                <WhyDue rule="REVIEW_INVITES" />
                 <input className={`${field} min-w-64 flex-1`} placeholder="Reason, only if the meeting is less than 2 weeks away" value={late} onChange={(e) => setLate(e.target.value)} />
                 <Button size="sm" onClick={() => void post({ action: "send", lateReason: late || undefined }, "Invitations sent.")}>
                   Send invitations

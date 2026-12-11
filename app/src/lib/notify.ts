@@ -44,7 +44,7 @@ export async function notify(userIds: (string | null | undefined)[], kind: Notif
     emailTo = users.filter((u) => isParentPool(u.role) || prefOf.get(u.id)?.emailEach === true).map((u) => u.id);
   }
   const { queueEmailForUsers } = await import("./mail");
-  await queueEmailForUsers(emailTo, kind === "review" ? "reviewRequest" : kind === "safeguarding" ? "safeguardingAlert" : "alert", link, { force: kind === "safeguarding" });
+  await queueEmailForUsers(emailTo, kind === "review" ? "reviewRequest" : kind === "safeguarding" ? "safeguardingAlert" : "alert", link, { force: kind === "safeguarding", urgent: URGENT_KINDS.has(kind) });
   return targets.length;
 }
 

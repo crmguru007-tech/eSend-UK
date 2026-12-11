@@ -19,6 +19,8 @@ export type TimelineItem = {
   at: Date;
   authorId: string | null;
   authorName: string | null;
+  /** U11: the person a delegate recorded this for. */
+  onBehalfOfId?: string;
   authorRole: Role | null;
   provisionItemId: string | null;
   provisionRef: string | null;
@@ -132,6 +134,7 @@ export async function buildTimeline(
       summary: [d.status + (d.reason ? ` (${reasonLabel(d.reason)})` : ""), d.note].filter(Boolean).join(" — "),
       lateEntry: d.lateEntry,
       sensitivity: d.note ? d.sensitivity : undefined,
+      onBehalfOfId: d.onBehalfOfUserId ?? undefined,
     });
   }
   for (const o of observations) {
@@ -192,14 +195,16 @@ export async function buildTimeline(
     .map((i) => redact(user, { ...i, altSummary: undefined }))
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 
-  const authorIds = [...new Set(filtered.map((i) => i.authorId).filter(Boolean))] as string[];
+  const authorIds = [...new Set(filtered.flatMap((i) => [i.authorId, i.onBehalfOfId]).filter(Boolean))] as string[];
   const authors = authorIds.length
     ? await prisma.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, role: true } })
     : [];
   const byId = new Map(authors.map((a) => [a.id, a]));
   return filtered.map((i) => {
     const a = i.authorId ? byId.get(i.authorId) : undefined;
-    return { ...i, authorName: a?.name ?? null, authorRole: i.authorRole ?? a?.role ?? null };
+    // U11: both names on an entry made for a colleague.
+    const forWhom = i.onBehalfOfId ? byId.get(i.onBehalfOfId)?.name : undefined;
+    return { ...i, authorName: a?.name ? (forWhom ? `${a.name} for ${forWhom}` : a.name) : null, authorRole: i.authorRole ?? a?.role ?? null };
   });
 }
 

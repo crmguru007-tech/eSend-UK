@@ -23,6 +23,8 @@ export async function logDelivery(params: {
   groupSize?: number;
   /** N6: the missed session this one makes up. */
   makesUpSessionId?: string;
+  /** U11: recorded by a delegate acting for this person. */
+  onBehalfOfUserId?: string;
   audience?: Audience;
   autoPublishSimple?: boolean;
   sensitivity?: unknown;
@@ -62,6 +64,7 @@ export async function logDelivery(params: {
         durationMinutes: params.durationMinutes,
         groupSize: params.groupSize,
         makesUpSessionId: params.makesUpSessionId,
+        onBehalfOfUserId: params.onBehalfOfUserId,
         approvalStatus,
         audience: params.audience || "STAFF",
         lateEntry,

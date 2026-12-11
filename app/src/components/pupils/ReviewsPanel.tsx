@@ -1,5 +1,6 @@
 "use client";
 
+import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { ReviewStatutory } from "./ReviewStatutory";
 import { Badge, Button, Card } from "@/components/ui/primitives";
@@ -95,7 +96,7 @@ export function ReviewsPanel({ pupilId, contributorOptions, planItems }: { pupil
           {p.postponedReason && <p className="text-[var(--ink-muted)]">Reason for moving: {p.postponedReason}</p>}
           {lead && (
             <p className="text-[var(--ink-muted)]">
-              Planning dates (defaults, to be confirmed): circulate by {day(p.circulateBy)}, school report to LA by {day(p.schoolReportBy)}, LA decision expected by {day(p.laDecisionBy)}.
+              Planning dates (defaults, to be confirmed): circulate by {day(p.circulateBy)}<WhyDue rule="REVIEW_CIRCULATE" />, school report to LA by {day(p.schoolReportBy)}<WhyDue rule="REVIEW_REPORT" />, LA decision expected by {day(p.laDecisionBy)}<WhyDue rule="REVIEW_DECISION" />.
             </p>
           )}
           <ul className="space-y-2">
@@ -131,7 +132,7 @@ export function ReviewsPanel({ pupilId, contributorOptions, planItems }: { pupil
           )}
           {p.decisionLetterDate && p.laDecision !== "AMEND" && (
             <p className="rounded-md bg-[var(--surface-2,#f5f5f4)] p-2">
-              LA decision letter dated {day(p.decisionLetterDate)}. For information: a decision can usually be appealed within two months of the letter (around {day(p.appealDeadline)}). This is not legal advice; the letter itself gives the deadline.
+              LA decision letter dated {day(p.decisionLetterDate)}. For information: a decision can usually be appealed within two months of the letter (around {day(p.appealDeadline)}). This is not legal advice; the letter itself gives the deadline.<WhyDue rule="APPEAL" />
             </p>
           )}
         </Card>

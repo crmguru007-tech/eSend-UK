@@ -2,7 +2,9 @@ import type { Role } from "@prisma/client";
 import { canApprove, canManagePupils, isParentPool } from "./rbac";
 
 /** Roles that record INSET days, trips and closures (C4). */
-export const CALENDAR_ROLES: string[] = ["SCHOOL_ADMIN", "SENCO", "HEADTEACHER"];
+/** U5, U6, U11: council, health and care staff (designated officers and acting for a colleague). */
+export const AREA_ROLES: string[] = ["LA_USER", "LA_ADMIN", "HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL", "OTHER_PROVIDER"];
+export const CALENDAR_ROLES: string[] = ["SCHOOL_ADMIN", "SENCO", "HEADTEACHER", "LA_ADMIN"];
 
 /** Roles that see the annual review tracker (O1). */
 export const REVIEW_TRACKER_ROLES: string[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "LA_USER", "LA_ADMIN"];
@@ -116,6 +118,12 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
   if (role === "DPO" || role === "HEADTEACHER") {
     items.push({ href: "/app/dpo", label: "Data protection", match: (p) => p.startsWith("/app/dpo") });
   }
+  if (AREA_ROLES.includes(role)) {
+    items.push({ href: "/app/area", label: "Area and cover", match: (p) => p.startsWith("/app/area") });
+  }
+  if (["DPO", "HEADTEACHER", "LA_ADMIN", "SENCO"].includes(role)) {
+    items.push({ href: "/app/compliance", label: "Timescales", match: (p) => p.startsWith("/app/compliance") });
+  }
 
   items.push({
     href: "/app/alerts",
@@ -159,6 +167,9 @@ export function canAccessPath(role: Role | string, pathname: string): boolean {
   }
   if (pathname.startsWith("/app/oversight")) {
     return OVERSIGHT_ROLES.includes(role);
+  }
+  if (pathname.startsWith("/app/area")) {
+    return AREA_ROLES.includes(role);
   }
   if (pathname.startsWith("/app/calendar")) {
     return CALENDAR_ROLES.includes(role);

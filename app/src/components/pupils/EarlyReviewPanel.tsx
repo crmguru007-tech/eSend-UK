@@ -1,5 +1,6 @@
 "use client";
 
+import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 
@@ -34,7 +35,7 @@ export function EarlyReviewPanel({ pupilId }: { pupilId: string }) {
       {d.phaseTransfer && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
           <strong>Phase transfer this year: {d.phaseTransfer.label}.</strong> The plan must be reviewed and amended to name the next school or college by {day(d.phaseTransfer.deadline)}
-          {d.phaseTransfer.ifMovingSchool ? " (if the child is changing school)" : ""} (SEND Regulations 2014, regulation 18).
+          {d.phaseTransfer.ifMovingSchool ? " (if the child is changing school)" : ""}.<WhyDue rule="PHASE_TRANSFER" />
         </div>
       )}
       <h2 className="font-semibold">Early review</h2>

@@ -52,6 +52,7 @@ import { activeBreakGlass, logRecordView } from "@/lib/governance";
 import { PrivacyPanel } from "@/components/pupils/PrivacyPanel";
 import { EarlyReviewPanel } from "@/components/pupils/EarlyReviewPanel";
 import { SafeguardingRecordsPanel } from "@/components/pupils/SafeguardingRecordsPanel";
+import { CommunicationsLog } from "@/components/pupils/CommunicationsLog";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -381,6 +382,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       />
       {user.role !== "PUPIL" && <EarlyReviewPanel pupilId={id} />}
       {!isParentPool(user.role) && <SafeguardingRecordsPanel pupilId={id} />}
+      {(isParentPool(user.role) || (["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CommunicationsLog pupilId={id} />}
       <QuestionnairesPanel pupilId={id} />
       <RequestPanel pupilId={id} isFamily={family} isStaffLead={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} isLa={["LA_USER", "LA_ADMIN"].includes(user.role)} />
       {user.role !== "PUPIL" && (

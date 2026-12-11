@@ -6,6 +6,7 @@ import { logDelivery } from "@/lib/delivery";
 import { prisma } from "@/lib/db";
 import { AuthzError, PROFESSIONAL_ROLES, requirePupilAccess, withAuthz } from "@/lib/authz";
 import { coveredUserIds } from "@/lib/staff";
+import { delegatorsOf } from "@/lib/multi-agency";
 
 const STATUSES: DeliveryStatus[] = ["DELIVERED", "PARTIAL", "MISSED", "CANCELLED", "ALTERED"];
 const AUDIENCES: Audience[] = ["STAFF", "SENCO_ONLY", "PARENT", "LA", "HEALTH", "SOCIAL_CARE", "CUSTOM"];
@@ -21,9 +22,12 @@ export async function POST(req: Request) {
     const provision = await prisma.provisionItem.findUnique({ where: { id: String(body.provisionItemId || "") } });
     if (!provision || provision.pupilId !== pupil.id) throw new AuthzError("PROVISION_NOT_FOR_PUPIL", 400);
     // D6: an outside service records only the provision it was made responsible for.
+    // U11: someone acting for the assignee records it on their behalf, and both names are kept.
+    const actingFor = provision.assigneeUserId && provision.assigneeUserId !== user.id && (await delegatorsOf(user.id)).includes(provision.assigneeUserId) ? provision.assigneeUserId : null;
     if (
       PROFESSIONAL_ROLES.includes(user.role) &&
       provision.assigneeUserId !== user.id &&
+      !actingFor &&
       !(await coveredUserIds(user.id)).includes(provision.assigneeUserId ?? "")
     ) {
       throw new AuthzError("NOT_YOUR_SERVICE", 403);
@@ -67,6 +71,7 @@ export async function POST(req: Request) {
         durationMinutes: minutes,
         groupSize,
         makesUpSessionId,
+        onBehalfOfUserId: actingFor ?? undefined,
         audience: AUDIENCES.includes(body.audience) ? body.audience : undefined,
         autoPublishSimple: body.autoPublishSimple === false ? false : undefined,
         sensitivity: body.sensitivity,

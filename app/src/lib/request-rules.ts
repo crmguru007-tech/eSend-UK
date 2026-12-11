@@ -1,3 +1,4 @@
+import { isBankHoliday, ymd } from "./bank-holidays";
 /**
  * Epic T: rules for the request-for-assessment journey, kept free of database code so screens can use them.
  * Wording is plain English and a placeholder until it is checked with families and an LA (INIT-10).
@@ -129,14 +130,14 @@ export const CHANNEL_LABELS: Record<(typeof CHANNELS)[number], string> = {
 
 export const isSchoolRoute = (r: string) => r === "R4" || r === "R5";
 
-/** Add working days (Monday to Friday; bank holidays not yet counted). */
-export function addWorkingDays(from: Date, days: number) {
+/** Add working days: Monday to Friday, skipping England and Wales bank holidays and any extra closed days (S4). */
+export function addWorkingDays(from: Date, days: number, extraClosed?: Set<string>) {
   const d = new Date(from);
   let left = days;
   while (left > 0) {
     d.setUTCDate(d.getUTCDate() + 1);
     const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) left--;
+    if (wd !== 0 && wd !== 6 && !isBankHoliday(d) && !extraClosed?.has(ymd(d))) left--;
   }
   return d;
 }

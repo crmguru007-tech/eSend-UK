@@ -1,5 +1,6 @@
 "use client";
 
+import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 
@@ -54,6 +55,7 @@ export function Sars() {
             </span>
             <span className="flex items-center gap-2">
               <Badge tone={r.status === "RELEASED" ? "ok" : new Date(r.dueAt) < new Date() ? "danger" : "warn"}>{r.status === "RELEASED" ? "released" : `respond by ${d(r.dueAt)}`}</Badge>
+              <WhyDue rule="SAR" />
               {r.status === "OPEN" && (
                 <button className="text-xs underline" onClick={() => setOpen(open === r.id ? null : r.id)}>
                   {open === r.id ? "Close" : "Review and redact"}

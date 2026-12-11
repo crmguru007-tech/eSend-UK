@@ -953,6 +953,8 @@ model EmailOutbox {
   lastError  String?
   createdAt  DateTime  @default(now())
   sentAt     DateTime?
+  /// S6: held until this time because of the person's quiet hours (non-urgent only).
+  notBefore  DateTime?
 
   @@index([status, createdAt])
   @@index([toUserId, template, createdAt])
@@ -1306,7 +1308,7 @@ model DocumentRequest {
 
 /// U1: one piece of advice asked of one adviser for the assessment (APP-11 to APP-15, APP-21).
 model AdviceRequest {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   caseId            String
   pupilId           String
   tenantId          String
@@ -1318,14 +1320,14 @@ model AdviceRequest {
   adviserEmail      String?
   serviceId         String?
   requestedById     String
-  requestedAt       DateTime @default(now())
+  requestedAt       DateTime  @default(now())
   dueBy             DateTime
   /// REQUESTED | SUBMITTED | CHANGES_REQUESTED | CANCELLED | EXISTING_ACCEPTED | DECLINED
-  status            String   @default("REQUESTED")
+  status            String    @default("REQUESTED")
   /// U3: a recorded reason to keep this advice from the other advisers
   holdReason        String?
   /// U7: named by the family, with the outcome and reasons
-  familyNominated   Boolean  @default(false)
+  familyNominated   Boolean   @default(false)
   nominationOutcome String?
   nominationReason  String?
   /// U7: existing advice judged sufficient, with the agreement of adviser, LA and rights-holder
@@ -1333,8 +1335,11 @@ model AdviceRequest {
   changeRequestNote String?
   /// U4: [{ kind: "W2" | "W4" | "W5" | "ESC5" | "ESC10", at }]
   remindersJson     Json?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  /// U5 and U6: the area's designated medical/clinical or social care officer signed it off.
+  signedOffAt       DateTime?
+  signedOffById     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([pupilId])
   @@index([status, dueBy])

@@ -51,9 +51,39 @@ export function fullLink(link: string) {
   return /^https?:\/\//.test(link) ? link : `${appBaseUrl()}${link.startsWith("/") ? "" : "/"}${link}`;
 }
 
-export async function queueEmail(params: { toEmail: string; toUserId?: string | null; template: Template; link: string; values?: Record<string, string | number> }) {
+/**
+ * S2 and S6: emails that always go straight away, whatever the person's channel or quiet hours: anything
+ * they asked for themselves (invite, reset, codes, secure links), safeguarding, and statutory notices.
+ */
+export const ALWAYS_SEND = new Set<Template>(["invite", "reset", "secureCode", "secureLink", "safeguardingAlert", "safeguardingFrontDoor", "ladoReferral", "virtualSchool", "reviewRequest"]);
+
+/** The hour now in UK time (0 to 23). */
+export function ukHour(now: Date) {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(now));
+}
+
+/** S6: if `now` falls in quiet hours [from, to) (UK time, may wrap past midnight), when they end; otherwise null. */
+export function quietUntil(now: Date, from: number | null | undefined, to: number | null | undefined) {
+  if (from == null || to == null || from === to) return null;
+  const h = ukHour(now);
+  const inQuiet = from < to ? h >= from && h < to : h >= from || h < to;
+  if (!inQuiet) return null;
+  const hours = (to - h + 24) % 24 || 24;
+  const end = new Date(now.getTime() + hours * 3_600_000);
+  end.setUTCMinutes(0, 0, 0);
+  return end;
+}
+
+export async function queueEmail(params: { toEmail: string; toUserId?: string | null; template: Template; link: string; values?: Record<string, string | number>; urgent?: boolean; now?: Date }) {
   const toEmail = params.toEmail.trim().toLowerCase();
   if (!toEmail.includes("@")) return null;
+  let notBefore: Date | null = null;
+  if (params.toUserId && !params.urgent && !ALWAYS_SEND.has(params.template)) {
+    const who = await prisma.user.findUnique({ where: { id: params.toUserId }, select: { notifyChannel: true, quietFromHour: true, quietToHour: true } });
+    // S2: someone who chose in-app only gets no routine emails.
+    if (who?.notifyChannel === "IN_APP") return null;
+    notBefore = quietUntil(params.now ?? new Date(), who?.quietFromHour, who?.quietToHour);
+  }
   if (params.toUserId && (params.template === "alert" || params.template === "reviewReminder")) {
     const recent = await prisma.emailOutbox.findFirst({
       where: { toUserId: params.toUserId, template: params.template, createdAt: { gte: new Date(Date.now() - ALERT_COOL_OFF_MS) } },
@@ -61,12 +91,12 @@ export async function queueEmail(params: { toEmail: string; toUserId?: string | 
     if (recent) return null;
   }
   return prisma.emailOutbox.create({
-    data: { toEmail, toUserId: params.toUserId ?? null, template: params.template, link: fullLink(params.link), status: "QUEUED", attempts: 0, ...(params.values ? { valuesJson: params.values } : {}) },
+    data: { toEmail, toUserId: params.toUserId ?? null, template: params.template, link: fullLink(params.link), status: "QUEUED", attempts: 0, notBefore, createdAt: new Date(), ...(params.values ? { valuesJson: params.values } : {}) },
   });
 }
 
 /** Queue for users by id, honouring their "email me" preference (default on) and skipping revoked accounts. */
-export async function queueEmailForUsers(userIds: string[], template: Template, link: string, opts: { force?: boolean } = {}) {
+export async function queueEmailForUsers(userIds: string[], template: Template, link: string, opts: { force?: boolean; urgent?: boolean } = {}) {
   if (!userIds.length) return 0;
   const [users, prefs] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, accessRevokedAt: true } }),
@@ -76,7 +106,7 @@ export async function queueEmailForUsers(userIds: string[], template: Template, 
   let n = 0;
   for (const u of users) {
     if (u.accessRevokedAt || (off.has(u.id) && !opts.force)) continue;
-    if (await queueEmail({ toEmail: u.email, toUserId: u.id, template, link })) n++;
+    if (await queueEmail({ toEmail: u.email, toUserId: u.id, template, link, urgent: opts.urgent || opts.force })) n++;
   }
   return n;
 }
@@ -139,7 +169,9 @@ export const DIGEST_LINES = [
 /** Send what is queued. Returns counts. Links are wiped from sent rows. */
 export async function deliverQueued(adapter: MailAdapter = adapterFromEnv(), limit = 200) {
   if (!adapter) return { sent: 0, failed: 0, waiting: await prisma.emailOutbox.count({ where: { status: "QUEUED" } }) };
-  const batch = await prisma.emailOutbox.findMany({ where: { status: "QUEUED" }, orderBy: { createdAt: "asc" }, take: limit });
+  const now = new Date();
+  // S6: messages held for quiet hours wait until they end.
+  const batch = await prisma.emailOutbox.findMany({ where: { status: "QUEUED", OR: [{ notBefore: null }, { notBefore: { lte: now } }] }, orderBy: { createdAt: "asc" }, take: limit });
   let sent = 0;
   let failed = 0;
   for (const m of batch) {

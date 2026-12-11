@@ -1,3 +1,5 @@
+import { inheritedExceptions } from "./calendar";
+import { ENGLAND_WALES_BANK_HOLIDAYS } from "./bank-holidays";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 import { notify } from "./notify";
@@ -7,7 +9,7 @@ import { writeAudit } from "./audit";
  * Epic N: provision accountability. School days come from the school's calendar (C4): weekends, INSET
  * days, bank holidays and closures do not count.
  */
-const NON_SCHOOL = ["INSET", "BANK_HOLIDAY", "SCHOOL_CLOSURE"];
+const NON_SCHOOL = ["INSET", "BANK_HOLIDAY", "SCHOOL_CLOSURE", "TERM_HOLIDAY"];
 const LEADS: Role[] = ["SENCO", "HEADTEACHER"];
 export const UNASSIGNED_SCHOOL_DAYS = 10;
 
@@ -26,8 +28,9 @@ export function addSchoolDays(from: Date, n: number, closed: Set<string>) {
 }
 
 export async function closedDays(tenantId: string) {
-  const rows = await prisma.calendarException.findMany({ where: { tenantId } });
-  return new Set(rows.filter((r) => NON_SCHOOL.includes(r.type)).map((r) => ymd(r.date)));
+  const rows = [...(await prisma.calendarException.findMany({ where: { tenantId } })), ...(await inheritedExceptions(tenantId))];
+  // S4: England and Wales bank holidays are never school days, whether or not anyone entered them.
+  return new Set([...rows.filter((r) => NON_SCHOOL.includes(r.type)).map((r) => ymd(r.date)), ...ENGLAND_WALES_BANK_HOLIDAYS]);
 }
 
 /** Area of a plan item: F is education (the school acts); G is health, H social care (their oversight roles, U5 and U6). */

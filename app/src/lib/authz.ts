@@ -158,6 +158,15 @@ export async function requirePupilAccess(
   const link = links.find((l) => (l.scope === "READ" || l.scope === "PROVISION") && l.startsAt <= now && (!l.endsAt || l.endsAt > now));
   if (link && (mode === "read" || (mode === "record" && link.scope === "PROVISION"))) return pupil;
 
+  // U11: someone acting for a colleague in the same service has that colleague's access, for the set period.
+  const delegations = (await prisma.delegation.findMany({ where: { toUserId: user.id, endedAt: null } })).filter((d) => d.startsAt <= now && d.endsAt > now);
+  for (const d of delegations) {
+    if (await prisma.pupilAssignment.findFirst({ where: { pupilId, userId: d.fromUserId, active: true } })) return pupil;
+    const theirs = await prisma.caseLink.findMany({ where: { pupilId, userId: d.fromUserId, endedAt: null } });
+    const l = theirs.find((x) => (x.scope === "READ" || x.scope === "PROVISION") && x.startsAt <= now && (!x.endsAt || x.endsAt > now));
+    if (l && (mode === "read" || (mode === "record" && l.scope === "PROVISION"))) return pupil;
+  }
+
   // Dual registration (A10): leaders at the other registered school may read; they may also record
   // only if the home school allowed it. Plan work and home-school decisions stay with the home school.
   if (!home && user.organisationId && HOME_LEAD_ROLES.includes(user.role)) {
