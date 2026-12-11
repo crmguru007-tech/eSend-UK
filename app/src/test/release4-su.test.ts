@@ -155,3 +155,17 @@ describe("acting for a colleague (U11)", () => {
     expect(items.find((i) => i.id === rec.id)?.authorName).toBe("ot2 for ot1");
   });
 });
+
+describe("outage list (W7)", () => {
+  it("lists only this council's open steps, with sources and the confidentiality footer", async () => {
+    const { contingencyRows, contingencyCsv } = await import("@/lib/contingency");
+    db.adviceRequest.rows.push(
+      { id: "a1", caseId: "c", pupilId: "jamie", tenantId: "schoolA", adviceType: "HEALTH", adviserName: "x", status: "REQUESTED", dueBy: new Date(Date.now() + DAY), requestedById: "la1user", requestedAt: new Date() },
+      { id: "a2", caseId: "c", pupilId: "bea", tenantId: "schoolB", adviceType: "HEALTH", adviserName: "x", status: "REQUESTED", dueBy: new Date(Date.now() + DAY), requestedById: "la2user", requestedAt: new Date() }
+    );
+    const rows = await contingencyRows("la1");
+    expect(rows.map((r) => r.child)).toEqual(["Jamie Smith"]);
+    expect(rows[0].rule).toContain("regulation 8");
+    expect(contingencyCsv(rows)).toMatch(/OFFICIAL-SENSITIVE|Confidential|confidential/);
+  });
+});

@@ -167,6 +167,10 @@ function LoginForm() {
               {busy ? "Signing in…" : "Continue"}
             </Button>
           </form>
+          <p className="mt-4 flex gap-3 text-xs text-[var(--ink-muted)]">
+            <a className="underline" href="/privacy">How we use information</a>
+            <a className="underline" href="/accessibility">Accessibility</a>
+          </p>
         </section>
       </div>
     </main>
