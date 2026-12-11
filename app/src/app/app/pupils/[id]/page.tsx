@@ -42,7 +42,8 @@ import { GraduatedPanel } from "@/components/pupils/GraduatedPanel";
 import { EvidencePanel } from "@/components/pupils/EvidencePanel";
 import { AttainmentPanel } from "@/components/pupils/AttainmentPanel";
 import { AdvicePanel } from "@/components/pupils/AdvicePanel";
-import { CaseLinksPanel, ChronologyPanel } from "@/components/pupils/CaseRecordPanels";
+import { CaseLinksPanel, ChronologyPanel, LegalHoldPanel } from "@/components/pupils/CaseRecordPanels";
+import { ProposalsPanel } from "@/components/pupils/ProposalsPanel";
 import { activeLink } from "@/lib/advice";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
@@ -358,6 +359,8 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       {user.role !== "PUPIL" && <AttainmentPanel pupilId={id} />}
       {(user.role === "PARENT" || ["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <ChronologyPanel pupilId={id} />}
       {(["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CaseLinksPanel pupilId={id} />}
+      <ProposalsPanel pupilId={id} />
+      {(["DPO", "SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <LegalHoldPanel pupilId={id} />}
 
       {showActions && (
         <PupilActions

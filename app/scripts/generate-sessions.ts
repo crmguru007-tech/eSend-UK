@@ -9,6 +9,7 @@ import { prisma } from "../src/lib/db";
 import { notifyStatutoryOverdue, queueWeeklyDigests } from "../src/lib/digest";
 import { expireDocumentRequests, sendRequestPrompts } from "../src/lib/requests";
 import { sendAdviceReminders } from "../src/lib/advice";
+import { sendAmendmentDeadlineAlerts } from "../src/lib/amendment-proposals";
 
 endExpiredCovers()
   .then(() => notifyOverdue())
@@ -16,6 +17,7 @@ endExpiredCovers()
   .then(() => sendRequestPrompts())
   .then(() => sendAdviceReminders())
   .then(() => expireDocumentRequests())
+  .then(() => sendAmendmentDeadlineAlerts())
   .then(() => queueWeeklyDigests())
   .then(() => regenerateAll())
   .then((r) => console.log(`Checked ${r.pupils} pupils, created ${r.created} expected sessions.`))

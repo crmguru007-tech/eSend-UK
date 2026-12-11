@@ -722,14 +722,78 @@ model PlanAmendmentDraft {
   reason           String?
   effectiveDate    DateTime?
   authorityRef     String?
+  /// DRAFT (LA only), SERVED (proposals with the family, P2), ISSUED, NOT_AMENDED (P3), WITHDRAWN
   status           String    @default("DRAFT")
   issuedVersionId  String?
   createdById      String
   updatedById      String?
+  /// P2: served to the family; the day served is day 1 of at least 15 days to respond.
+  servedAt         DateTime?
+  servedById       String?
+  responseDueBy    DateTime?
+  /// P3: 8 weeks from serving for the amended plan or a notice that it will not be amended.
+  finalDueBy       DateTime?
+  outcomeAt        DateTime?
+  outcomeReason    String?
+  /// P3: who the outcome went to, with appeal and mediation information: { recipients, appealText, healthBody }
+  noticeJson       Json?
+  remindersJson    Json?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   @@index([pupilId, status])
+}
+
+/// P2: the family's response to proposed amendments: a comment, a request for a meeting, or a setting.
+model AmendmentResponse {
+  id                    String   @id @default(cuid())
+  draftId               String
+  pupilId               String
+  userId                String
+  /// COMMENT, MEETING, SETTING
+  kind                  String
+  text                  String?
+  settingName           String?
+  settingOrganisationId String?
+  /// MAINSTREAM, SPECIAL, INDEPENDENT_SPECIAL, FE_COLLEGE, OTHER
+  settingType           String?
+  late                  Boolean  @default(false)
+  createdAt             DateTime @default(now())
+
+  @@index([draftId])
+}
+
+/// P2: a setting consulted on the proposed changes (the current school, or one the family asked for).
+model AmendmentConsultation {
+  id             String    @id @default(cuid())
+  draftId        String
+  pupilId        String
+  organisationId String?
+  settingName    String
+  sentAt         DateTime  @default(now())
+  responseText   String?
+  respondedAt    DateTime?
+  respondedById  String?
+
+  @@index([draftId])
+}
+
+/// P7: mediation or an appeal puts everything about the child on legal hold until lifted with a reason.
+model CaseHold {
+  id         String    @id @default(cuid())
+  pupilId    String
+  tenantId   String
+  /// MEDIATION, APPEAL, OTHER
+  kind       String
+  reason     String
+  reference  String?
+  openedById String
+  openedAt   DateTime  @default(now())
+  liftedAt   DateTime?
+  liftedById String?
+  liftReason String?
+
+  @@index([pupilId])
 }
 
 /// The pupil's own views (H3), with how they were captured and who helped.

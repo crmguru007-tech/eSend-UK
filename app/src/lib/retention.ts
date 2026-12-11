@@ -19,11 +19,13 @@ export async function retentionYears(tenantId: string) {
 }
 
 export async function blockers(pupilId: string) {
-  const [held, sar] = await Promise.all([
+  const [held, sar, caseHold] = await Promise.all([
     prisma.concern.findFirst({ where: { pupilId, legalHold: true } }),
     prisma.sarRequest.findFirst({ where: { pupilId, status: "OPEN" } }),
+    // P7: mediation or an appeal holds everything about the child.
+    prisma.caseHold.findFirst({ where: { pupilId, liftedAt: null } }),
   ]);
-  return [...(held ? ["LEGAL_HOLD"] : []), ...(sar ? ["OPEN_SUBJECT_ACCESS_REQUEST"] : [])];
+  return [...(held || caseHold ? ["LEGAL_HOLD"] : []), ...(sar ? ["OPEN_SUBJECT_ACCESS_REQUEST"] : [])];
 }
 
 /** Records due for disposal at a school. Pupils show only once they have left. No names beyond the school's own view. */
@@ -88,6 +90,9 @@ async function purgePupil(pupilId: string) {
     n("parentPupilLink", await tx.parentPupilLink.deleteMany({ where: { pupilId } }));
     n("dualRegistration", await tx.dualRegistration.deleteMany({ where: { pupilId } }));
     n("reviewPack", await tx.reviewPack.deleteMany({ where: { pupilId } }));
+    n("amendmentResponse", await tx.amendmentResponse.deleteMany({ where: { pupilId } }));
+    n("amendmentConsultation", await tx.amendmentConsultation.deleteMany({ where: { pupilId } }));
+    n("caseHold", await tx.caseHold.deleteMany({ where: { pupilId } }));
     n("planAmendmentDraft", await tx.planAmendmentDraft.deleteMany({ where: { pupilId } }));
     n("sarRequest", await tx.sarRequest.deleteMany({ where: { pupilId } }));
     n("outcome", await tx.outcome.deleteMany({ where: { pupilId } }));
@@ -101,7 +106,9 @@ async function purgePupil(pupilId: string) {
 }
 
 async function purgeWithdrawnMedia(tenantId: string, now: Date) {
-  const rows = await prisma.attachment.findMany({ where: { tenantId, kind: "MEDIA", hiddenAt: { lte: addDays(now, -WITHDRAWN_MEDIA_DAYS) } } });
+  const due = await prisma.attachment.findMany({ where: { tenantId, kind: "MEDIA", hiddenAt: { lte: addDays(now, -WITHDRAWN_MEDIA_DAYS) } } });
+  const held = new Set((await prisma.caseHold.findMany({ where: { tenantId, liftedAt: null } })).map((h) => h.pupilId));
+  const rows = due.filter((r) => !held.has(r.pupilId));
   await prisma.attachment.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   for (const r of rows) await deleteStored(r.storageKey);
   return { attachment: rows.length };

@@ -7,6 +7,7 @@ import { AuthzError, mayAmendPlans, requirePupilAccess, withAuthz } from "@/lib/
 import { councilFor } from "@/lib/council";
 import { PlanChangeError, resolveChanges } from "@/lib/plan-changes";
 import { cleanText } from "@/lib/input";
+import { annotateChanges } from "@/lib/amendment-proposals";
 import { writeAudit } from "@/lib/audit";
 
 /**
@@ -40,10 +41,20 @@ export async function POST(req: Request) {
     if (body.draftId && (!draft || draft.pupilId !== pupil.id || draft.status !== "DRAFT")) throw new AuthzError("NOT_FOUND", 404);
     try {
       if (draft && draft.basedOnVersionId !== current.id) throw new PlanChangeError("PLAN_CHANGED_SINCE_DRAFT");
-      const changes = await resolveChanges(current.id, body.changes ?? draft?.changesJson);
+      // The editor sends changes without reasons; keep each change's reason and evidence from the saved draft.
+      const previous = ((draft?.changesJson as Record<string, unknown>[] | null) ?? []).filter((c) => c && typeof c === "object");
+      const key = (c: Record<string, unknown>) => [c.target, c.op, c.itemRef ?? "", c.field ?? "", c.op === "add" ? c.newValue : ""].join("|");
+      const raw = Array.isArray(body.changes)
+        ? (body.changes as Record<string, unknown>[]).map((c) => {
+            const old = c && typeof c === "object" && c.reason === undefined ? previous.find((p) => key(p) === key(c)) : null;
+            return old ? { ...c, reason: old.reason, evidenceIds: old.evidenceIds } : c;
+          })
+        : draft?.changesJson;
+      // P1: each change keeps what it replaces, its reason and its evidence.
+      const changes = await annotateChanges(pupil.id, await resolveChanges(current.id, raw), raw);
       const effective = body.effectiveDate ? new Date(body.effectiveDate) : null;
       const data = {
-        changesJson: changes.map((c) => ({ target: c.target, op: c.op, itemRef: c.itemRef, field: c.field, newValue: c.newValue, section: c.section, frequency: c.frequency, provider: c.provider })) as unknown as Prisma.InputJsonValue,
+        changesJson: changes.map((c) => ({ target: c.target, op: c.op, itemRef: c.itemRef, field: c.field, newValue: c.newValue, section: c.section, frequency: c.frequency, provider: c.provider, previousValue: c.previousValue, reason: c.reason, evidenceIds: c.evidenceIds })) as unknown as Prisma.InputJsonValue,
         reason: cleanText(body.reason, 2000) || draft?.reason || null,
         effectiveDate: effective && !Number.isNaN(effective.getTime()) ? effective : draft?.effectiveDate ?? null,
         authorityRef: cleanText(body.authorityRef, 200) || draft?.authorityRef || null,

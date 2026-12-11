@@ -160,3 +160,71 @@ export function CaseLinksPanel({ pupilId }: { pupilId: string }) {
     </section>
   );
 }
+
+type Hold = { id: string; kind: string; reason: string; reference: string | null; openedAt: string; liftedAt: string | null; liftReason: string | null };
+const HOLD_LABELS: Record<string, string> = { MEDIATION: "Mediation", APPEAL: "Appeal to the Tribunal", OTHER: "Other dispute" };
+
+/** P7: mediation or an appeal puts everything about the child on legal hold; nothing can be disposed of. */
+export function LegalHoldPanel({ pupilId }: { pupilId: string }) {
+  const [d, setD] = useState<{ holds: Hold[]; canPlace: boolean; canLift: boolean } | null>(null);
+  const [f, setF] = useState({ kind: "MEDIATION", reason: "", reference: "" });
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const r = await fetch(`/api/pupils/${pupilId}/legal-hold`);
+    if (r.ok) setD(await r.json());
+  }, [pupilId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (!d?.canPlace) return null;
+  async function post(body: Record<string, unknown>, ok: string) {
+    const r = await fetch(`/api/pupils/${pupilId}/legal-hold`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    setMsg(r.ok ? ok : `Could not do that (${j.error ?? r.status}).`);
+    void load();
+    return r.ok;
+  }
+  const active = d.holds.filter((h) => !h.liftedAt);
+  return (
+    <section className="space-y-3">
+      <h2 className="font-display text-lg font-semibold">Legal hold</h2>
+      <Card className="space-y-2 p-4 text-sm">
+        {msg && <p role="status" className="text-[var(--ink-muted)]">{msg}</p>}
+        <p>{active.length ? "Everything about this child is on legal hold. Nothing can be disposed of until the hold is lifted." : "No legal hold. Place one when mediation or an appeal starts."}</p>
+        <ul className="space-y-1">
+          {d.holds.map((h) => (
+            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {HOLD_LABELS[h.kind] ?? h.kind} from {day(h.openedAt)}: {h.reason}
+                {h.reference ? ` (ref ${h.reference})` : ""}
+                {h.liftedAt ? `. Lifted ${day(h.liftedAt)}: ${h.liftReason}` : ""}
+              </span>
+              <span className="flex items-center gap-2">
+                <Badge tone={h.liftedAt ? "neutral" : "warn"}>{h.liftedAt ? "Lifted" : "In force"}</Badge>
+                {!h.liftedAt && d.canLift && (
+                  <Button size="sm" variant="ghost" onClick={() => { const reason = window.prompt("Why is the hold being lifted?"); if (reason) void post({ action: "lift", id: h.id, reason }, "Hold lifted."); }}>
+                    Lift
+                  </Button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-2">
+          <select className={field} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} aria-label="Kind">
+            {Object.entries(HOLD_LABELS).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <input className={field} placeholder="Reason" aria-label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+          <input className={field} placeholder="Reference" aria-label="Reference" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+          <Button size="sm" variant="secondary" disabled={!f.reason.trim()} onClick={() => void post({ action: "place", ...f }, "Legal hold placed.").then((ok) => ok && setF({ kind: "MEDIATION", reason: "", reference: "" }))}>
+            Place hold
+          </Button>
+        </div>
+      </Card>
+    </section>
+  );
+}
