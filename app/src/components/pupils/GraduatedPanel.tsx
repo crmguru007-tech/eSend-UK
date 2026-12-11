@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { MAP_ROLES, MAP_ROLE_LABELS } from "@/lib/provision-map";
 
 type Row = Record<string, string>;
 type Cycle = {
@@ -32,6 +33,15 @@ const PROV_COLS = [
   ["groupSize", "Group size"],
   ["weeks", "Weeks"],
 ] as const;
+// T3: the figures that cost the provision map. Role sets the hourly rate from the school's settings.
+const COST_COLS = [
+  ["sessionsPerWeek", "Sessions a week"],
+  ["minutes", "Minutes each"],
+  ["externalCost", "Bought-in cost £"],
+  ["impact", "Impact"],
+] as const;
+type MapSummary = { rows: { cycle: number; what: string; hours: number; costPerPupil: number; complete: boolean }[]; totalHours: number; totalCost: number; threshold: number; overThreshold: boolean; costed: boolean };
+const gbp = (n: number) => n.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
 
 /** T2: assess, plan, do, review cycles (APP-08). */
 export function GraduatedPanel({ pupilId }: { pupilId: string }) {
@@ -40,6 +50,7 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
   const [canContribute, setCanContribute] = useState(false);
   const [editing, setEditing] = useState<Partial<Cycle> | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [map, setMap] = useState<MapSummary | null>(null);
   const load = useCallback(async () => {
     const r = await fetch(`/api/graduated?pupilId=${pupilId}`);
     if (!r.ok) return;
@@ -47,6 +58,8 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
     setCycles(j.cycles);
     setCanWrite(j.canWrite);
     setCanContribute(j.canContribute);
+    const m = await fetch(`/api/graduated/map?pupilId=${pupilId}`);
+    setMap(m.ok ? await m.json() : null);
   }, [pupilId]);
   useEffect(() => {
     void load();
@@ -104,6 +117,20 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
           {(canContribute || canWrite) && <Contribute onSend={(text) => send({ action: "contribute", id: c.id, text }, "Added.")} />}
         </Card>
       ))}
+      {map && map.rows.length > 0 && (
+        <Card className="space-y-1 p-4 text-sm">
+          <strong>Costed provision map (school and council only)</strong>
+          {map.costed ? (
+            <p>
+              {map.totalHours} hours of support costing {gbp(map.totalCost)} for this child across {new Set(map.rows.map((r) => r.cycle)).size} cycle(s).{" "}
+              {map.overThreshold ? `This is above the notional SEN budget threshold of ${gbp(map.threshold)}.` : `The notional SEN budget threshold is ${gbp(map.threshold)}.`}
+            </p>
+          ) : (
+            <p className="text-[var(--ink-muted)]">Add who delivers it, sessions a week, minutes and weeks to each support row to cost the map.</p>
+          )}
+          {map.rows.some((r) => !r.complete) && <p className="text-[var(--ink-muted)]">{map.rows.filter((r) => !r.complete).length} row(s) cannot be costed yet.</p>}
+        </Card>
+      )}
       {canWrite && !editing && (
         <Button size="sm" variant="secondary" onClick={() => setEditing({ provisionJson: [{}] as Row[] })}>
           Start a new cycle
@@ -167,10 +194,25 @@ function CycleForm({ pupilId, c, onDone, send }: { pupilId: string; c: Partial<C
       <fieldset className="space-y-1">
         <legend>Do: the support</legend>
         {prov.map((p, i) => (
-          <div key={i} className="grid grid-cols-5 gap-1">
-            {PROV_COLS.map(([k, l]) => (
-              <input key={k} className={field} placeholder={l} aria-label={l} value={p[k] ?? ""} onChange={(e) => setProv(prov.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
-            ))}
+          <div key={i} className="space-y-1 rounded-md border border-[var(--line)] p-1">
+            <div className="grid grid-cols-5 gap-1">
+              {PROV_COLS.map(([k, l]) => (
+                <input key={k} className={field} placeholder={l} aria-label={l} value={p[k] ?? ""} onChange={(e) => setProv(prov.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
+              ))}
+            </div>
+            <div className="grid grid-cols-5 gap-1">
+              <select className={field} aria-label="Delivered by" value={p.role ?? ""} onChange={(e) => setProv(prov.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))}>
+                <option value="">Delivered by…</option>
+                {MAP_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {MAP_ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+              {COST_COLS.map(([k, l]) => (
+                <input key={k} className={field} placeholder={l} aria-label={l} value={p[k] ?? ""} onChange={(e) => setProv(prov.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />
+              ))}
+            </div>
           </div>
         ))}
         <Button size="sm" variant="ghost" onClick={() => setProv([...prov, {}])}>Add a row</Button>

@@ -220,8 +220,9 @@ export async function saveDraft(user: SessionUser, r: Req, b: Record<string, unk
     }
     if (b.familyView !== undefined) data.familyView = String(b.familyView);
   }
-  if (b.laDirectoryId !== undefined) {
-    const e = await prisma.laDirectoryEntry.findUnique({ where: { id: String(b.laDirectoryId || "") } });
+  if (b.laDirectoryId === null || b.laDirectoryId === "") data.laDirectoryId = null;
+  else if (b.laDirectoryId !== undefined) {
+    const e = await prisma.laDirectoryEntry.findUnique({ where: { id: String(b.laDirectoryId) } });
     if (!e) throw new RequestError("UNKNOWN_LA", 400);
     data.laDirectoryId = e.id;
     data.laName = e.name;

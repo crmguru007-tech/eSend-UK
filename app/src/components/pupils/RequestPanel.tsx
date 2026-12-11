@@ -26,15 +26,30 @@ type Req = {
   possibleDuplicatesJson: { pupilId: string; why: string[] }[] | null;
   tracker: { stage: string; plain: string; who: string; next: { label: string; due: string | null } | null; prompts: Prompt[] };
   readiness: ReadinessItem[] | null;
+  sections?: { id: string; text: string; required?: boolean }[];
+  laDirectoryId: string | null;
+  previousRequestId: string | null;
+  referralOutcome: string | null;
+  letters: { id: string; kind: string; letterDate: string; attachmentId: string | null; note: string | null; reportedByRequester: boolean }[];
 };
 type Person = { id: string; name: string; role: string };
-type Data = { case: { status: string } | null; requests: Req[]; routes: RequestRoute[]; mode: string; family: Person[]; invitable: Person[] };
+type Data = { case: { status: string } | null; requests: Req[]; routes: RequestRoute[]; mode: string; family: Person[]; invitable: Person[]; directory?: { id: string; name: string }[] };
+const LETTER_LABELS: Record<string, string> = {
+  ACKNOWLEDGEMENT: "Acknowledgement",
+  CONSIDERING: "The council is considering it",
+  DECISION_ASSESS: "Decision: will assess",
+  DECISION_NOT_ASSESS: "Decision: will not assess",
+  DECISION_ISSUE: "Decision: will issue a plan",
+  DECISION_NOT_ISSUE: "Decision: will not issue a plan",
+  REFERRAL_NOT_PROCEEDING: "Not proceeding with the referral",
+  OTHER: "Other letter",
+};
 
 const field = "w-full rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm";
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /** Epic T: the request for an EHC needs assessment, its tracker, and the views and consent it uses. */
-export function RequestPanel({ pupilId, isFamily, isStaffLead }: { pupilId: string; isFamily: boolean; isStaffLead: boolean }) {
+export function RequestPanel({ pupilId, isFamily, isStaffLead, isLa = false }: { pupilId: string; isFamily: boolean; isStaffLead: boolean; isLa?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -61,7 +76,7 @@ export function RequestPanel({ pupilId, isFamily, isStaffLead }: { pupilId: stri
       <h2 className="font-display text-lg font-semibold">Request for an EHC needs assessment</h2>
       {msg && <p className="text-sm text-[var(--ink-muted)]" role="status">{msg}</p>}
       {d.requests.map((r) => (
-        <RequestCard key={r.id} r={r} d={d} act={act} />
+        <RequestCard key={r.id} r={r} d={d} act={act} canRecordLetters={d.mode === "NATIVE" ? isLa : !isLa && (r.mine || r.editable || isFamily || isStaffLead)} onLetter={(m) => { setMsg(m); void load(); }} />
       ))}
       {!open && d.routes.length > 0 && d.case?.status !== "FINAL_ISSUED" && <StartRequest d={d} staff={!isFamily} act={(b) => act({ action: "create", pupilId, ...b }, "Draft started. It saves as you type.")} />}
       {(isFamily || isStaffLead) && d.routes.length > 0 && d.case?.status !== "FINAL_ISSUED" && (
@@ -116,7 +131,7 @@ function StartRequest({ d, staff, act }: { d: Data; staff: boolean; act: (b: Rec
   );
 }
 
-function RequestCard({ r, d, act }: { r: Req; d: Data; act: (b: Record<string, unknown>, ok: string | null) => Promise<boolean> }) {
+function RequestCard({ r, d, act, canRecordLetters, onLetter }: { r: Req; d: Data; act: (b: Record<string, unknown>, ok: string | null) => Promise<boolean>; canRecordLetters: boolean; onLetter: (m: string) => void }) {
   const [sections, setSections] = useState<Record<string, string>>(r.sectionsJson ?? {});
   const [saved, setSaved] = useState<string | null>(null);
   const dirty = useRef(false);
@@ -162,7 +177,21 @@ function RequestCard({ r, d, act }: { r: Req; d: Data; act: (b: Record<string, u
       )}
       {r.editable && (
         <div className="space-y-2">
-          {routeSections(r.route).map((s) => (
+          {r.previousRequestId && <p className="text-[var(--ink-muted)]">An earlier request was refused. Start with what is new since then; the earlier request is linked in the pack.</p>}
+          {d.directory && d.directory.length > 0 && r.route !== "R6" && (
+            <label className="block">
+              Which council? (sets where it goes and what it usually expects)
+              <select className={field} value={r.laDirectoryId ?? ""} onChange={(e) => void act({ action: "save", id: r.id, laDirectoryId: e.target.value || null }, null)}>
+                <option value="">Not chosen</option>
+                {d.directory.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(r.sections ?? routeSections(r.route)).map((s) => (
             <label key={s.id} className="block">
               {s.text}
               {s.required ? " (needed)" : ""}
@@ -202,6 +231,7 @@ function RequestCard({ r, d, act }: { r: Req; d: Data; act: (b: Record<string, u
           The council has acknowledged it
         </Button>
       )}
+      {(r.letters.length > 0 || (canRecordLetters && (r.status === "SUBMITTED" || r.status === "DECIDED"))) && <Letters r={r} canRecord={canRecordLetters} onDone={onLetter} />}
       {r.status !== "WITHDRAWN" && r.mine && (
         <Button size="sm" variant="ghost" onClick={() => void act({ action: "withdraw", id: r.id }, "Request withdrawn. The record is kept.")}>
           Withdraw this request
@@ -439,5 +469,92 @@ function RequestConsent({ pupilId, isFamily }: { pupilId: string; isFamily: bool
       </ul>
       {msg && <p className="text-[var(--ink-muted)]">{msg}</p>}
     </Card>
+  );
+}
+
+function Letters({ r, canRecord, onDone }: { r: Req; canRecord: boolean; onDone: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState("");
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const kinds = Object.keys(LETTER_LABELS).filter((k) => (r.route === "R6" ? ["ACKNOWLEDGEMENT", "CONSIDERING", "REFERRAL_NOT_PROCEEDING", "OTHER"].includes(k) : k !== "REFERRAL_NOT_PROCEEDING")).filter((k) => r.status === "SUBMITTED" || k === "OTHER");
+  async function save() {
+    let res: Response;
+    if (file) {
+      const form = new FormData();
+      form.set("requestId", r.id);
+      form.set("kind", kind);
+      if (date) form.set("letterDate", date);
+      if (note) form.set("note", note);
+      form.set("file", file);
+      res = await fetch("/api/requests/letters", { method: "POST", body: form });
+    } else res = await fetch("/api/requests/letters", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: r.id, kind, letterDate: date, note: note || undefined }) });
+    const j = await res.json().catch(() => ({}));
+    if (j.error === "DATE_REQUIRED") {
+      if (j.suggestedDate) setDate(j.suggestedDate);
+      onDone(j.suggestedDate ? `Check the date on the letter. We found ${j.suggestedDate} in the file name.` : "Give the date on the letter.");
+      return;
+    }
+    if (res.ok) {
+      setOpen(false);
+      setKind("");
+      setDate("");
+      setNote("");
+      setFile(null);
+    }
+    onDone(res.ok ? "Letter recorded." : j.error === "INVALID_DATE" ? "The letter date must be after the request was sent and not in the future." : `Could not record it (${j.error ?? res.status}).`);
+  }
+  return (
+    <div className="space-y-1 rounded-md border border-[var(--line)] p-2">
+      <p className="font-medium">Letters from the council</p>
+      {r.letters.length === 0 && <p className="text-[var(--ink-muted)]">None recorded yet.</p>}
+      <ul className="space-y-1">
+        {r.letters.map((l) => (
+          <li key={l.id}>
+            {day(l.letterDate)}: {LETTER_LABELS[l.kind] ?? l.kind}
+            {l.reportedByRequester ? " (reported by requester)" : ""}
+            {l.note ? `. ${l.note}` : ""}
+            {l.attachmentId && (
+              <>
+                {" "}
+                <a className="underline" href={`/api/attachments/${l.attachmentId}`}>Open the letter</a>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canRecord && kinds.length > 0 && !open && (
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          Add a letter from the council
+        </Button>
+      )}
+      {open && (
+        <div className="space-y-2">
+          <select className={field} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="What the letter says">
+            <option value="">What does the letter say?</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>
+                {LETTER_LABELS[k]}
+              </option>
+            ))}
+          </select>
+          <input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" aria-label="The letter (optional)" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <label className="block">
+            Date on the letter
+            <input type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <input className={field} placeholder="Note (optional)" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="flex gap-2">
+            <Button size="sm" disabled={!kind || (!date && !file)} onClick={() => void save()}>
+              Record
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

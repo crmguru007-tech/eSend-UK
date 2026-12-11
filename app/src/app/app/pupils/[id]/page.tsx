@@ -39,6 +39,11 @@ import { ReviewsPanel, type ContributorOption } from "@/components/pupils/Review
 import { QuestionnairesPanel } from "@/components/pupils/QuestionnairesPanel";
 import { RequestPanel } from "@/components/pupils/RequestPanel";
 import { GraduatedPanel } from "@/components/pupils/GraduatedPanel";
+import { EvidencePanel } from "@/components/pupils/EvidencePanel";
+import { AttainmentPanel } from "@/components/pupils/AttainmentPanel";
+import { AdvicePanel } from "@/components/pupils/AdvicePanel";
+import { CaseLinksPanel, ChronologyPanel } from "@/components/pupils/CaseRecordPanels";
+import { activeLink } from "@/lib/advice";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -62,6 +67,15 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
   try {
     await assertPupilAccess(user, id);
   } catch (e) {
+    // U13: an adviser with an advice link sees the advice task only, not the record.
+    if (await activeLink(user.id, id)) {
+      return (
+        <div className="rise-in mx-auto max-w-3xl space-y-4">
+          <p className="text-sm text-[var(--ink-muted)]">You have been asked for advice for this child&apos;s EHC needs assessment. You can see the advice task only.</p>
+          <AdvicePanel pupilId={id} />
+        </div>
+      );
+    }
     const code = (e as Error & { code?: string }).code || (e as Error).message;
     return (
       <AccessDenied
@@ -331,8 +345,19 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
         }}
       />
       <QuestionnairesPanel pupilId={id} />
-      <RequestPanel pupilId={id} isFamily={family} isStaffLead={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} />
+      <RequestPanel pupilId={id} isFamily={family} isStaffLead={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} isLa={["LA_USER", "LA_ADMIN"].includes(user.role)} />
+      {user.role !== "PUPIL" && (
+        <EvidencePanel
+          pupilId={id}
+          canAdd={user.role === "PARENT" || (isStaff && user.organisationId === pupil.tenantId)}
+          isLa={["LA_USER", "LA_ADMIN"].includes(user.role)}
+        />
+      )}
+      <AdvicePanel pupilId={id} />
       {!["LA_USER", "LA_ADMIN"].includes(user.role) && <GraduatedPanel pupilId={id} />}
+      {user.role !== "PUPIL" && <AttainmentPanel pupilId={id} />}
+      {(user.role === "PARENT" || ["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <ChronologyPanel pupilId={id} />}
+      {(["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CaseLinksPanel pupilId={id} />}
 
       {showActions && (
         <PupilActions

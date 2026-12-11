@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -29,7 +30,10 @@ export async function GET(req: Request) {
     const links = await prisma.caseLink.findMany({ where: { pupilId: pupil.id } });
     const users = links.length ? await prisma.user.findMany({ where: { id: { in: links.map((l) => l.userId) } } }) : [];
     const now = new Date();
+    // Partners who can be linked: professionals outside the school with an active account.
+    const partners = await prisma.user.findMany({ where: { role: { in: PARTNERS as Role[] }, accessRevokedAt: null } });
     return NextResponse.json({
+      partners: partners.map((u) => ({ id: u.id, name: u.name, role: u.role, email: u.email })).sort((a, b) => a.name.localeCompare(b.name)),
       links: links.map((l) => ({ ...l, name: users.find((u) => u.id === l.userId)?.name ?? "", role: users.find((u) => u.id === l.userId)?.role ?? "", active: !l.endedAt && (!l.endsAt || l.endsAt > now) })),
     });
   });
