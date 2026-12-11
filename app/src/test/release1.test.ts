@@ -40,6 +40,11 @@ let headA: SessionUser, dslA: SessionUser, healthA: SessionUser;
 beforeEach(() => {
   u = seedTwoSchools(db);
   currentUser = null;
+  // This file names its own safeguarding lead, so drop the fixture's.
+  for (const id of ["dslA", "dslB"]) {
+    const i = db.user.rows.findIndex((r) => r.id === id);
+    if (i >= 0) db.user.rows.splice(i, 1);
+  }
   headA = mk("headA", "HEADTEACHER", "schoolA");
   dslA = mk("dslA", "TEACHER", "schoolA", { designatedSafeguardingLead: true });
   healthA = mk("healthA", "HEALTH_PROFESSIONAL", "schoolA");

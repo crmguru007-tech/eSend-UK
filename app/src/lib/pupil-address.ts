@@ -36,6 +36,19 @@ export function addressFor(v: Viewer, p: AddressFields): { text: string | null; 
 
 /** A pupil row with the address removed for viewers who may not read it (lists, JSON responses). */
 export function withoutHiddenAddress<T extends AddressFields>(v: Viewer, p: T): T {
-  if (maySeeAddress(v, p)) return p;
-  return { ...p, address: p.address ? RESTRICTED_ADDRESS : null };
+  const flags = maySeeStatusFlags(v, p) ? p : withoutStatusFlags(p);
+  if (maySeeAddress(v, flags)) return flags;
+  return { ...flags, address: p.address ? RESTRICTED_ADDRESS : null };
+}
+
+/** R6: looked-after and child protection flags: school leaders, the safeguarding lead and the council only. */
+export function maySeeStatusFlags(v: Viewer, p: { tenantId: string }) {
+  if (v.role === "LA_USER" || v.role === "LA_ADMIN") return true;
+  return v.organisationId === p.tenantId && (v.isDsl === true || v.role === "SENCO" || v.role === "HEADTEACHER");
+}
+
+function withoutStatusFlags<T>(p: T): T {
+  const copy = { ...(p as Record<string, unknown>) };
+  for (const k of ["lookedAfter", "childProtectionPlan", "previouslyLookedAfter", "careLeaver", "statusFlagsUpdatedAt", "statusFlagsUpdatedById"]) delete copy[k];
+  return copy as T;
 }

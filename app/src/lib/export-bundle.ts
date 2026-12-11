@@ -15,7 +15,7 @@ export const BUNDLE_FORMAT = "esend-record-bundle/1";
 const PUPIL_TABLES = [
   "ehcpVersion", "provisionItem", "outcome", "expectedSession", "deliveryRecord", "observation", "comment", "report",
   "concern", "actionItem", "pupilVoice", "aboutMeProfile", "consentRecord", "accessBlock", "pupilAssignment",
-  "parentPupilLink", "dualRegistration", "reviewPack", "reviewQuestionnaire", "planAmendmentDraft", "amendmentResponse", "amendmentConsultation", "caseHold", "outcomeStep", "breakGlassAccess", "accessChangeRequest", "dataComplaint", "sarRequest", "attachment", "councilEvent", "sendCase", "assessmentRequest", "graduatedCycle", "familyView", "attainmentSummary", "laLetter", "documentRequest", "adviceRequest", "adviceVersion", "caseLink", "chronologyEntry",
+  "parentPupilLink", "dualRegistration", "reviewPack", "reviewQuestionnaire", "planAmendmentDraft", "amendmentResponse", "amendmentConsultation", "caseHold", "outcomeStep", "breakGlassAccess", "accessChangeRequest", "dataComplaint", "reviewInvitation", "earlyReviewRequest", "recordHold", "safeguardingShare", "sarRequest", "attachment", "councilEvent", "sendCase", "assessmentRequest", "graduatedCycle", "familyView", "attainmentSummary", "laLetter", "documentRequest", "adviceRequest", "adviceVersion", "caseLink", "chronologyEntry",
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -36,6 +36,8 @@ function csv(rows: Row[]) {
 /** R2: restricted safeguarding content (S4), withheld from a transfer unless a safeguarding lead includes it with a reason. */
 export function isRestrictedRow(t: string, r: Row) {
   if (r.sensitivity === "S4") return true;
+  // R3 and R7: holds and safeguarding sharing decisions are safeguarding records too.
+  if (t === "recordHold" || t === "safeguardingShare") return true;
   return t === "concern" && r.type === "SAFEGUARDING_ROUTE";
 }
 

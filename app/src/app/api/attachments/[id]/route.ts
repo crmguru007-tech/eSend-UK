@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { heldFrom } from "@/lib/safeguarding-extra";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requirePupilAccess, withAuthz } from "@/lib/authz";
@@ -26,6 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const a = await prisma.attachment.findUnique({ where: { id: String(id) } });
     if (!a || a.hiddenAt) throw new AuthzError("NOT_FOUND", 404);
     const pupil = await requirePupilAccess(user, a.pupilId, "read");
+    if ((await heldFrom(user.id, pupil.id)).has(`attachment:${a.id}`)) throw new AuthzError("NOT_FOUND", 404);
     if (classAccess(await viewerFor(user), a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) !== "full") throw new AuthzError("NOT_FOUND", 404);
     if (isParentPool(user.role) && a.kind === "REVIEW_CONTRIBUTION" && a.uploadedById !== user.id) throw new AuthzError("NOT_FOUND", 404);
     if (!thirdPartyVisible(a, user)) throw new AuthzError("NOT_FOUND", 404);

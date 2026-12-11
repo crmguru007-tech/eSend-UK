@@ -15,6 +15,8 @@ type Person = {
   mfaSetupPending?: boolean;
   restrictedSections: string[] | null;
   designatedSafeguardingLead?: boolean;
+  regulatedActivity?: boolean;
+  saferRecruitmentConfirmedAt?: string | null;
 };
 type Cover = { id: string; absentUserId: string; coverUserId: string; startsAt: string; endsAt: string };
 type RowError = { row: number; field: string; message: string };
@@ -152,6 +154,11 @@ function PersonRow({
           {!p.accessRevokedAt && !p.passwordSetRequired && p.mfaSetupPending && <Badge tone="warn">two-step set-up pending</Badge>}
           {!p.accessRevokedAt && p.suspendedAt && <Badge tone="warn">paused: not used for 90 days</Badge>}
           {p.designatedSafeguardingLead && <Badge tone="info">safeguarding lead</Badge>}
+          {p.saferRecruitmentConfirmedAt ? (
+            <Badge tone="info">checks confirmed {day(p.saferRecruitmentConfirmedAt)}</Badge>
+          ) : (
+            !p.accessRevokedAt && p.regulatedActivity !== false && <Badge tone="warn">recruitment checks not confirmed</Badge>
+          )}
           {!p.accessRevokedAt && p.accessExpiresAt && <Badge tone={expired ? "danger" : "info"}>{expired ? "expired" : "ends"} {day(p.accessExpiresAt)}</Badge>}
         </span>
       </div>
@@ -184,6 +191,26 @@ function PersonRow({
               }}
             >
               {p.designatedSafeguardingLead ? "Remove as safeguarding lead" : "Name as safeguarding lead"}
+            </button>
+          )}
+          {canNameDsl && (
+            <button
+              className="underline"
+              title="Keeping Children Safe in Education, Part 3: confirm the single central record checks (enhanced DBS with barred list where in regulated activity, identity, right to work, references) are done."
+              onClick={() =>
+                void call(
+                  "/api/staff/safer-recruitment",
+                  { userId: p.id, confirmed: !p.saferRecruitmentConfirmedAt },
+                  p.saferRecruitmentConfirmedAt ? "Confirmation removed." : `Safer recruitment checks confirmed for ${p.name}.`,
+                )
+              }
+            >
+              {p.saferRecruitmentConfirmedAt ? "Clear recruitment checks" : "Confirm recruitment checks"}
+            </button>
+          )}
+          {canNameDsl && (
+            <button className="underline" onClick={() => void call("/api/staff/safer-recruitment", { userId: p.id, confirmed: !!p.saferRecruitmentConfirmedAt, regulatedActivity: p.regulatedActivity === false }, "Saved.")}>
+              {p.regulatedActivity === false ? "Mark as in regulated activity" : "Mark as not in regulated activity"}
             </button>
           )}
           <button className="underline text-red-700" onClick={() => void call("/api/access/revoke", { userId: p.id }, `${p.name}'s access has ended.`)}>

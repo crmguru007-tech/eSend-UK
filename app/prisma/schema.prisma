@@ -107,52 +107,66 @@ model OrgSetting {
 }
 
 model User {
-  id                         String             @id @default(cuid())
-  email                      String             @unique
-  name                       String
-  passwordHash               String
-  role                       Role
-  organisationId             String?
-  organisation               Organisation?      @relation(fields: [organisationId], references: [id])
-  mfaEnabled                 Boolean            @default(false)
+  id                            String             @id @default(cuid())
+  email                         String             @unique
+  name                          String
+  passwordHash                  String
+  role                          Role
+  organisationId                String?
+  organisation                  Organisation?      @relation(fields: [organisationId], references: [id])
+  mfaEnabled                    Boolean            @default(false)
   /// Base32 TOTP secret (RFC 6238). Null until the user completes enrolment.
-  mfaSecret                  String?
+  mfaSecret                     String?
   /// Secret generated at first MFA login, promoted to mfaSecret once a valid code is entered.
-  mfaPendingSecret           String?
+  mfaPendingSecret              String?
   /// Last accepted TOTP time step, so a code cannot be replayed.
-  mfaLastUsedStep            Int?
-  failedLoginCount           Int                @default(0)
-  lockedUntil                DateTime?
+  mfaLastUsedStep               Int?
+  failedLoginCount              Int                @default(0)
+  lockedUntil                   DateTime?
   /// True while the account waits for its owner to set a password via a one-time invite link.
-  passwordSetRequired        Boolean            @default(false)
-  accessRevokedAt            DateTime?
-  accessExpiresAt            DateTime?
+  passwordSetRequired           Boolean            @default(false)
+  accessRevokedAt               DateTime?
+  accessExpiresAt               DateTime?
+  /// R8: the headteacher confirmed safer-recruitment checks (no DBS details are stored).
+  regulatedActivity             Boolean            @default(true)
+  saferRecruitmentConfirmedAt   DateTime?
+  saferRecruitmentConfirmedById String?
+  /// S2: how and in what language this person wants to hear from eSEND. EMAIL | IN_APP | SMS | POST
+  notifyChannel                 String             @default("EMAIL")
+  language                      String             @default("en")
+  /// S6: quiet hours (UK time, whole hours). Non-urgent emails wait; statutory letters never do.
+  quietFromHour                 Int?
+  quietToHour                   Int?
+  /// U5 and U6: designated medical or clinical officer (HEALTH) or designated social care officer
+  /// (SOCIAL_CARE) for a council area, set by that council's admin.
+  oversightArea                 String?
+  oversightLaId                 String?
   /// Q10: last successful sign-in; accounts unused for 90 days are suspended.
-  lastLoginAt                DateTime?
-  suspendedAt                DateTime?
-  suspendedReason            String?
-  identityPool               String             @default("professional")
+  lastLoginAt                   DateTime?
+  suspendedAt                   DateTime?
+  suspendedReason               String?
+  identityPool                  String             @default("professional")
   /// A3: plan sections (letters A-K) this person may not see, set by the headteacher or school admin.
-  restrictedSections         Json?
+  restrictedSections            Json?
   /// J6: for LA users, whether they may draft and issue plan amendments. LA admins grant and withdraw it.
-  planAmendAllowed           Boolean            @default(true)
+  planAmendAllowed              Boolean            @default(true)
   /// V11 (part): for LA users, whether they may record LA decisions (after a review, and later on requests).
   /// Granted and withdrawn by the LA admin separately from amend.
-  planDecideAllowed          Boolean            @default(true)
+  planDecideAllowed             Boolean            @default(true)
   /// R1: named designated safeguarding lead (or deputy) at their school. Safeguarding concerns route to them
   /// and only they read restricted safeguarding (S4) content.
-  designatedSafeguardingLead Boolean            @default(false)
-  createdAt                  DateTime           @default(now())
-  updatedAt                  DateTime           @updatedAt
-  sessions                   Session[]
-  pupilAssignments           PupilAssignment[]
-  parentLinks                ParentPupilLink[]  @relation("ParentUser")
-  deliveryRecords            DeliveryRecord[]
-  observations               Observation[]
-  comments                   Comment[]
-  reports                    Report[]
-  auditEvents                AuditEvent[]       @relation("AuditActor")
-  passwordSetTokens          PasswordSetToken[]
+  designatedSafeguardingLead    Boolean            @default(false)
+  createdAt                     DateTime           @default(now())
+  updatedAt                     DateTime           @updatedAt
+  sessions                      Session[]
+  pupilAssignments              PupilAssignment[]
+  parentLinks                   ParentPupilLink[]  @relation("ParentUser")
+  deliveryRecords               DeliveryRecord[]
+  observations                  Observation[]
+  comments                      Comment[]
+  reports                       Report[]
+  auditEvents                   AuditEvent[]       @relation("AuditActor")
+  passwordSetTokens             PasswordSetToken[]
 }
 
 /// One-time link that lets a user set their own password (parent invites, resets).
@@ -184,47 +198,55 @@ model Session {
 }
 
 model Pupil {
-  id                 String             @id @default(cuid())
-  tenantId           String
-  homeSchool         Organisation       @relation("HomeSchool", fields: [tenantId], references: [id])
-  legalName          String
-  preferredName      String?
-  dateOfBirth        DateTime
-  upn                String?
-  admissionNumber    String?
-  sex                String?
-  yearGroup          String?
-  tutorGroup         String?
-  homeLanguage       String?
-  senStatus          String? // NONE | SEN_SUPPORT | EHCP
-  startDate          DateTime?
-  status             PupilStatus        @default(ACTIVE)
-  leftAt             DateTime?
+  id                     String             @id @default(cuid())
+  tenantId               String
+  homeSchool             Organisation       @relation("HomeSchool", fields: [tenantId], references: [id])
+  legalName              String
+  preferredName          String?
+  dateOfBirth            DateTime
+  upn                    String?
+  admissionNumber        String?
+  sex                    String?
+  yearGroup              String?
+  tutorGroup             String?
+  homeLanguage           String?
+  senStatus              String? // NONE | SEN_SUPPORT | EHCP
+  startDate              DateTime?
+  status                 PupilStatus        @default(ACTIVE)
+  leftAt                 DateTime?
+  /// R6: looked after, child protection plan, previously looked after (adopted or special guardianship),
+  /// care leaver. Seen only by school leaders, the safeguarding lead and the council.
+  lookedAfter            Boolean            @default(false)
+  childProtectionPlan    Boolean            @default(false)
+  previouslyLookedAfter  Boolean            @default(false)
+  careLeaver             Boolean            @default(false)
+  statusFlagsUpdatedAt   DateTime?
+  statusFlagsUpdatedById String?
   /// A9: who holds the rights once the pupil is over compulsory school age: PARENT (until decided),
   /// YOUNG_PERSON, or REPRESENTATIVE (a parent acting for a young person who lacks capacity).
-  rightsHolder       String?
-  rightsDecidedAt    DateTime?
-  rightsDecisionJson Json?
+  rightsHolder           String?
+  rightsDecidedAt        DateTime?
+  rightsDecisionJson     Json?
   /// Q3: home address. When addressRestricted is set (S5, restricted location), only the school's
   /// safeguarding leads, SENCo and headteacher see it; everyone else sees "Restricted address".
-  address            String?
-  addressRestricted  Boolean            @default(false)
-  addressUpdatedAt   DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  assignments        PupilAssignment[]
-  parentLinks        ParentPupilLink[]
-  dualLinks          DualRegistration[]
-  plans              EhcpVersion[]
-  provisions         ProvisionItem[]
-  outcomes           Outcome[]
-  expectedSessions   ExpectedSession[]
-  deliveryRecords    DeliveryRecord[]
-  observations       Observation[]
-  accessBlocks       AccessBlock[]
-  reviewPacks        ReviewPack[]
-  concerns           Concern[]
-  aboutMe            AboutMeProfile?
+  address                String?
+  addressRestricted      Boolean            @default(false)
+  addressUpdatedAt       DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  assignments            PupilAssignment[]
+  parentLinks            ParentPupilLink[]
+  dualLinks              DualRegistration[]
+  plans                  EhcpVersion[]
+  provisions             ProvisionItem[]
+  outcomes               Outcome[]
+  expectedSessions       ExpectedSession[]
+  deliveryRecords        DeliveryRecord[]
+  observations           Observation[]
+  accessBlocks           AccessBlock[]
+  reviewPacks            ReviewPack[]
+  concerns               Concern[]
+  aboutMe                AboutMeProfile?
 
   @@unique([tenantId, upn])
   @@index([tenantId, status])
@@ -439,6 +461,8 @@ model DeliveryRecord {
   durationMinutes   Int?
   /// N5: group size as delivered (defaults from the schedule).
   groupSize         Int?
+  /// U11: recorded by a delegate on behalf of the named adviser; both names show.
+  onBehalfOfUserId  String?
   /// N6: this session makes up a missed one (the missed expected session's id).
   makesUpSessionId  String?          @unique
   approvalStatus    ApprovalStatus   @default(SUBMITTED)
@@ -540,16 +564,18 @@ model ReportAddendum {
 }
 
 model ActionItem {
-  id          String   @id @default(cuid())
-  pupilId     String
-  tenantId    String
-  gapRef      String?
-  title       String
-  ownerUserId String
-  dueDate     DateTime
-  status      String   @default("OPEN")
-  escalated   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id           String   @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  gapRef       String?
+  title        String
+  ownerUserId  String
+  dueDate      DateTime
+  status       String   @default("OPEN")
+  escalated    Boolean  @default(false)
+  /// O12: an action agreed at a review meeting.
+  reviewPackId String?
+  createdAt    DateTime @default(now())
 }
 
 model AboutMeProfile {
@@ -593,6 +619,11 @@ model ReviewPack {
   laDecisionAt         DateTime?
   laDecisionById       String?
   laDecisionNote       String?
+  /// O12: where the meeting is, or the remote link (kept out of calendar titles).
+  meetingLocation      String?
+  meetingLink          String?
+  /// O10: this review was brought forward (an early or interim review).
+  earlyReviewRequestId String?
   createdById          String?
   createdAt            DateTime             @default(now())
   contributions        ReviewContribution[]
@@ -1453,4 +1484,96 @@ model ExportApproval {
   createdAt     DateTime  @default(now())
 
   @@index([tenantId])
+}
+
+/// O2 and O3: who is invited to a review, why, and when they were told. Required invitees follow the
+/// SEND Regulations 2014, regulation 20(1); the family can add others.
+model ReviewInvitation {
+  id                String    @id @default(cuid())
+  reviewPackId      String
+  pupilId           String
+  tenantId          String
+  /// PARENT | YOUNG_PERSON | LA_SEN | SETTING | HEALTH | SOCIAL_CARE | ADVISER | FAMILY_REQUESTED
+  category          String
+  name              String
+  userId            String?
+  email             String?
+  requestedByFamily Boolean   @default(false)
+  addedById         String
+  sentAt            DateTime?
+  lateReason        String?
+  /// O2: advance notice to health and other advisers (default 6 weeks before the meeting).
+  earlyNoticeSentAt DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([reviewPackId])
+}
+
+/// O10: a request for an early (interim) review, and the council's decision.
+model EarlyReviewRequest {
+  id            String    @id @default(cuid())
+  pupilId       String
+  tenantId      String
+  requestedById String
+  requesterRole String
+  reason        String
+  /// OPEN | AGREED | REFUSED
+  status        String    @default("OPEN")
+  decidedById   String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  reviewPackId  String?
+  createdAt     DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// R3: a single record, or a whole case, hidden from one named person by the safeguarding lead or a
+/// cleared council user. The person is never told a hold exists.
+model RecordHold {
+  id               String    @id @default(cuid())
+  pupilId          String
+  tenantId         String
+  /// observation | report | delivery | comment | attachment | concern | CASE
+  entityType       String
+  entityId         String?
+  hiddenFromUserId String
+  reason           String
+  createdById      String
+  createdAt        DateTime  @default(now())
+  liftedAt         DateTime?
+  liftedById       String?
+
+  @@index([pupilId, hiddenFromUserId])
+}
+
+/// R7: each safeguarding sharing decision: what, with whom, who decided, why and on what lawful basis.
+model SafeguardingShare {
+  id          String   @id @default(cuid())
+  pupilId     String
+  tenantId    String
+  concernId   String?
+  sharedWith  String
+  what        String
+  decision    String
+  reason      String
+  lawfulBasis String
+  decidedById String
+  decidedAt   DateTime @default(now())
+
+  @@index([pupilId])
+}
+
+/// U11: an adviser or provider lets a colleague in the same service act for them for a set period.
+model Delegation {
+  id         String    @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  startsAt   DateTime
+  endsAt     DateTime
+  reason     String
+  createdAt  DateTime  @default(now())
+  endedAt    DateTime?
+
+  @@index([toUserId])
 }

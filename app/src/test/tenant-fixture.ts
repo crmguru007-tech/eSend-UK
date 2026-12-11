@@ -40,6 +40,11 @@ export function seedTwoSchools(db: FakePrisma) {
     sysadmin: mk("sysadmin", "SYSTEM_ADMIN", null),
   };
   db.user.rows.push(...Object.values(users));
+  // R5: each school has named a safeguarding lead (a member of staff who is not otherwise used in tests).
+  db.user.rows.push(
+    { ...mk("dslA", "TEACHER", "schoolA"), designatedSafeguardingLead: true },
+    { ...mk("dslB", "TEACHER", "schoolB"), designatedSafeguardingLead: true }
+  );
   db.pupil.rows.push(
     { id: "jamie", tenantId: "schoolA", legalName: "Jamie Smith", status: "ACTIVE" },
     { id: "bea", tenantId: "schoolB", legalName: "Bea Jones", status: "ACTIVE" }

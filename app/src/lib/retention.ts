@@ -137,6 +137,10 @@ async function purgePupil(pupilId: string) {
     n("breakGlassAccess", await tx.breakGlassAccess.deleteMany({ where: { pupilId } }));
     n("accessChangeRequest", await tx.accessChangeRequest.deleteMany({ where: { pupilId } }));
     n("dataComplaint", await tx.dataComplaint.deleteMany({ where: { pupilId } }));
+    n("reviewInvitation", await tx.reviewInvitation.deleteMany({ where: { pupilId } }));
+    n("earlyReviewRequest", await tx.earlyReviewRequest.deleteMany({ where: { pupilId } }));
+    n("recordHold", await tx.recordHold.deleteMany({ where: { pupilId } }));
+    n("safeguardingShare", await tx.safeguardingShare.deleteMany({ where: { pupilId } }));
     n("planAmendmentDraft", await tx.planAmendmentDraft.deleteMany({ where: { pupilId } }));
     n("sarRequest", await tx.sarRequest.deleteMany({ where: { pupilId } }));
     n("outcome", await tx.outcome.deleteMany({ where: { pupilId } }));

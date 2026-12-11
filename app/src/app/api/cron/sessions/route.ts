@@ -10,6 +10,7 @@ import { expireDocumentRequests, sendRequestPrompts } from "@/lib/requests";
 import { sendAdviceReminders } from "@/lib/advice";
 import { sendAmendmentDeadlineAlerts } from "@/lib/amendment-proposals";
 import { flagExpiredStaff, flagUnassignedProvision } from "@/lib/accountability";
+import { phaseTransferAlerts, sendAdviserNotices } from "@/lib/review-statutory";
 import { anomalyAlerts, expireUnreviewedAccess, suspendDormantAccounts } from "@/lib/governance";
 
 /**
@@ -44,10 +45,12 @@ export async function POST(req: Request) {
   const amendmentDeadlines = await step("amendmentDeadlines", () => sendAmendmentDeadlineAlerts());
   const unassignedProvision = await step("unassignedProvision", () => flagUnassignedProvision());
   const staffingFlags = await step("staffingFlags", () => flagExpiredStaff());
+  const adviserNotices = await step("adviserNotices", () => sendAdviserNotices());
+  const phaseTransfers = await step("phaseTransfers", () => phaseTransferAlerts());
   const dormantSuspended = await step("dormantAccounts", () => suspendDormantAccounts());
   const accessExpired = await step("accessReview", () => expireUnreviewedAccess());
   const anomalies = await step("anomalyAlerts", () => anomalyAlerts());
   const digests = await step("weeklyDigest", () => queueWeeklyDigests());
   const mail = await step("mail", () => deliverQueued());
-  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, dormantSuspended, accessExpired, anomalies, digests, mail, errors }, { status: errors.length ? 207 : 200 });
+  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, adviserNotices, phaseTransfers, dormantSuspended, accessExpired, anomalies, digests, mail, errors }, { status: errors.length ? 207 : 200 });
 }

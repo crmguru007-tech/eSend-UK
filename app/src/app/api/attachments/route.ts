@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { heldFrom } from "@/lib/safeguarding-extra";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requireFamilyWrite, requirePupilAccess, withAuthz } from "@/lib/authz";
@@ -53,7 +54,8 @@ export async function GET(req: Request) {
     const pupil = await requirePupilAccess(user, url.searchParams.get("pupilId") ?? "", "read");
     const asked = url.searchParams.get("kind");
     const kind = asked === "REVIEW_CONTRIBUTION" || asked === "EVIDENCE" || asked === "LA_LETTER" ? asked : "MEDIA";
-    const rows = await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } });
+    const held = await heldFrom(user.id, pupil.id);
+    const rows = (await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } })).filter((a) => !held.has(`attachment:${a.id}`));
     // Families see media and their own review uploads only.
     const family = isParentPool(user.role) && kind === "REVIEW_CONTRIBUTION" ? rows.filter((r) => r.uploadedById === user.id) : rows;
     // Q1: files have no summary, so only people with full access to their class see them.

@@ -1,4 +1,5 @@
 import { CONFIDENTIAL_FOOTER } from "./review-export";
+import { heldFrom } from "./safeguarding-extra";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
@@ -167,7 +168,10 @@ export async function buildTimeline(
   const viewer: Viewer = await viewerFor(user);
   const caseOfficer = (user.role === "LA_USER" || user.role === "LA_ADMIN") && Boolean(await prisma.pupilAssignment.findFirst({ where: { pupilId, userId: user.id, active: true } }));
   const mh = items.some((i) => i.sensitivity === "S2_MH") ? await mhDetailConsent(pupilId) : false;
+  // R3: records a safeguarding lead has held from this person are simply not there.
+  const held = await heldFrom(user.id, pupilId);
   const filtered = items
+    .filter((i) => !held.has(`${i.type}:${i.id}`))
     .filter((i) => (!f.from || i.at >= f.from) && (!f.to || i.at <= f.to))
     .filter((i) => !f.provisionItemId || i.provisionItemId === f.provisionItemId)
     .filter((i) => !f.outcomeId || i.outcomeId === f.outcomeId)

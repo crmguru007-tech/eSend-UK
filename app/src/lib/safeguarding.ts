@@ -23,9 +23,11 @@ export async function frontDoorEmail(laId: string | null | undefined) {
  *  - the LA's front door or MASH, by an email that names no child (they contact the school's DSL).
  * The concern itself is restricted (S4). Who it went to is kept on the concern and in the audit log.
  */
-export async function routeSafeguardingConcern(concern: Concern) {
+export async function routeSafeguardingConcern(concern: Concern, opts: { excludeUserIds?: string[] } = {}) {
   const school = await prisma.organisation.findUnique({ where: { id: concern.tenantId } });
-  const leads = await safeguardingLeads(concern.tenantId);
+  const found = await safeguardingLeads(concern.tenantId);
+  // R4: a concern about the headteacher never reaches the headteacher, even when they are a safeguarding lead.
+  const leads = { ...found, ids: found.ids.filter((id) => !opts.excludeUserIds?.includes(id)) };
   const assigned = await prisma.pupilAssignment.findMany({ where: { pupilId: concern.pupilId, active: true } });
   const caseOfficers = school?.laId
     ? await prisma.user.findMany({ where: { id: { in: assigned.map((a) => a.userId) }, organisationId: school.laId, role: { in: ["LA_USER", "LA_ADMIN"] }, accessRevokedAt: null } })

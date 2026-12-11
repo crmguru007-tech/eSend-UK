@@ -141,7 +141,15 @@ export async function requirePupilAccess(
   const assignment = await prisma.pupilAssignment.findFirst({
     where: { pupilId, userId: user.id, active: true },
   });
-  if (assignment) return pupil;
+  if (assignment) {
+    // R5: school staff cannot open children's records until the school has named a safeguarding lead.
+    if (home && !(await prisma.user.findFirst({ where: { organisationId: pupil.tenantId, designatedSafeguardingLead: true, accessRevokedAt: null } }))) throw forbidden("DSL_NOT_NAMED");
+    return pupil;
+  }
+
+  // KCSIE Part 2: the designated safeguarding lead must be able to see safeguarding information on any child at
+  // their school, so a named lead may read (not record on) every record there.
+  if (home && mode === "read" && (await prisma.user.findFirst({ where: { id: user.id, designatedSafeguardingLead: true } }))) return pupil;
 
   // U13: a case link with a scope and an end date. READ links read; PROVISION links may also record.
   // Advice links reach only the advice screens (lib/advice.ts), never the whole record.
@@ -201,6 +209,8 @@ export async function requireConcernAccess(user: SessionUser, concernId: string,
   const concern = await prisma.concern.findUnique({ where: { id: asId(concernId) } });
   if (!concern) throw notFound();
   const pupil = await requirePupilAccess(user, concern.pupilId, mode);
+  // R3/R4: a concern held back from this person is not there for them.
+  if (await prisma.recordHold.findFirst({ where: { pupilId: concern.pupilId, hiddenFromUserId: user.id, entityType: "concern", entityId: concern.id, liftedAt: null } })) throw notFound();
   return { concern, pupil };
 }
 

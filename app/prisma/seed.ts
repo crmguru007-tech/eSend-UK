@@ -110,6 +110,8 @@ async function main() {
         // A random secret per account and per seed: there is no shared MFA code.
         mfaSecret,
         identityPool: u.role === "PARENT" ? "parent_external" : "professional",
+        // KCSIE: every school names a designated safeguarding lead. The demo head holds the role.
+        designatedSafeguardingLead: u.role === "HEADTEACHER",
       },
     });
     if (u.email === "parent@home.test") created["PARENT"] = row.id;

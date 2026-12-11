@@ -50,6 +50,8 @@ import { activeLink } from "@/lib/advice";
 import { officialPlanLine } from "@/lib/plan-banner";
 import { activeBreakGlass, logRecordView } from "@/lib/governance";
 import { PrivacyPanel } from "@/components/pupils/PrivacyPanel";
+import { EarlyReviewPanel } from "@/components/pupils/EarlyReviewPanel";
+import { SafeguardingRecordsPanel } from "@/components/pupils/SafeguardingRecordsPanel";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -377,6 +379,8 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
           provision: provisions.filter((p) => !p.isSchoolOnly).map((p) => ({ ref: p.itemRef, wording: p.wordingAsIssued })),
         }}
       />
+      {user.role !== "PUPIL" && <EarlyReviewPanel pupilId={id} />}
+      {!isParentPool(user.role) && <SafeguardingRecordsPanel pupilId={id} />}
       <QuestionnairesPanel pupilId={id} />
       <RequestPanel pupilId={id} isFamily={family} isStaffLead={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} isLa={["LA_USER", "LA_ADMIN"].includes(user.role)} />
       {user.role !== "PUPIL" && (

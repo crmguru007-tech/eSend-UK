@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { heldFrom, routeAboutAdult } from "@/lib/safeguarding-extra";
 import { notify } from "@/lib/notify";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -26,8 +27,9 @@ export async function GET(req: Request) {
     const all = await prisma.concern.findMany({ where: { pupilId: pupil.id } });
     const viewer = { ...user, isDsl: (await viewerFor(user)).isDsl };
     const caseOfficer = await isCaseOfficer(user, pupil.id);
+    const held = await heldFrom(user.id, pupil.id);
     const concerns = all
-      .filter((c) => canSeeConcern(viewer, c, { caseOfficer }))
+      .filter((c) => !held.has(`concern:${c.id}`) && canSeeConcern(viewer, c, { caseOfficer }))
       .map(({ routingJson, ...c }) => (viewer.isDsl && c.tenantId === user.organisationId ? { ...c, routingJson } : c))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     return NextResponse.json({ concerns });
@@ -69,7 +71,11 @@ export async function POST(req: Request) {
     });
     if (type === "SAFEGUARDING_ROUTE") {
       // R1: straight to the safeguarding leads, the LA case officer and the LA front door; nobody else is told.
-      const routing = await routeSafeguardingConcern(concern);
+      const aboutHead = body.aboutAdult === true && body.aboutHeadteacher === true;
+      const heads = aboutHead ? await prisma.user.findMany({ where: { organisationId: pupil.tenantId, role: "HEADTEACHER" } }) : [];
+      const routing = await routeSafeguardingConcern(concern, { excludeUserIds: heads.map((h) => h.id) });
+      // R4: an allegation about an adult working with the child also goes to the employer's lead and the LADO.
+      if (body.aboutAdult === true) await routeAboutAdult({ ...concern, routingJson: routing as never }, aboutHead);
       return NextResponse.json({ concern: { id: concern.id, type, status: concern.status }, routed: { safeguardingLeads: routing.dsl.length, caseOfficers: routing.caseOfficers.length, frontDoor: routing.frontDoorEmailed } });
     }
     const seniors = await prisma.user.findMany({

@@ -6,12 +6,13 @@ export type SetupStep = { key: string; title: string; detail: string; done: bool
 export async function setupProgress(tenantId: string): Promise<SetupStep[]> {
   const pupils = await prisma.pupil.findMany({ where: { tenantId, status: "ACTIVE" }, select: { id: true } });
   const pupilIds = pupils.map((p) => p.id);
-  const [settings, staff, links, plans, closures] = await Promise.all([
+  const [settings, staff, links, plans, closures, dsl] = await Promise.all([
     prisma.schoolSetting.findUnique({ where: { tenantId } }),
     prisma.user.count({ where: { organisationId: tenantId, role: { in: ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "DPO"] }, accessRevokedAt: null } }),
     prisma.parentPupilLink.findMany({ where: { pupilId: { in: pupilIds } }, select: { pupilId: true } }),
     prisma.ehcpVersion.findMany({ where: { status: "CURRENT", pupilId: { in: pupilIds } }, select: { id: true, pupilId: true } }),
     prisma.calendarException.count({ where: { tenantId } }),
+    prisma.user.count({ where: { organisationId: tenantId, designatedSafeguardingLead: true, accessRevokedAt: null } }),
   ]);
   const ids = new Set(pupils.map((p) => p.id));
   const withParent = new Set(links.map((l) => l.pupilId).filter((id) => ids.has(id))).size;
@@ -21,6 +22,7 @@ export async function setupProgress(tenantId: string): Promise<SetupStep[]> {
   const of = (n: number, total: number) => `${n} of ${total}`;
   return [
     { key: "settings", title: "Check school settings", detail: settings ? "Settings saved" : "Using the default limits and timescales", done: Boolean(settings), href: "/app/settings", who: "Headteacher" },
+    { key: "dsl", title: "Name a safeguarding lead", detail: dsl ? `${dsl} named` : "Staff cannot open pupil records until one is named (Keeping Children Safe in Education)", done: dsl > 0, href: "/app/staff", who: "Headteacher" },
     { key: "staff", title: "Invite staff", detail: `${staff} staff accounts`, done: staff >= 2, href: "/app/staff", who: "Headteacher or school admin" },
     { key: "pupils", title: "Import pupils", detail: `${pupils.length} pupils`, done: pupils.length > 0, href: "/app/pupils/import", who: "SENCo or school admin" },
     { key: "parents", title: "Link parents", detail: `${of(withParent, pupils.length)} pupils have a parent linked`, done: pupils.length > 0 && withParent === pupils.length, href: "/app", who: "SENCo" },

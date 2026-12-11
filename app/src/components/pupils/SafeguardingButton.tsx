@@ -10,6 +10,8 @@ export function SafeguardingButton({ pupilId }: { pupilId: string }) {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aboutAdult, setAboutAdult] = useState(false);
+  const [aboutHead, setAboutHead] = useState(false);
   if (!open)
     return (
       <span className="flex flex-wrap items-center gap-2">
@@ -29,16 +31,28 @@ export function SafeguardingButton({ pupilId }: { pupilId: string }) {
         <span className="sr-only">What you are worried about</span>
         <textarea autoFocus className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="What you saw or heard, when, and who was involved" />
       </label>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={aboutAdult} onChange={(e) => { setAboutAdult(e.target.checked); if (!e.target.checked) setAboutHead(false); }} />
+        This is about an adult who works or volunteers with children (it will also go to the LADO)
+      </label>
+      {aboutAdult && (
+        <label className="flex items-center gap-2 pl-5 text-xs">
+          <input type="checkbox" checked={aboutHead} onChange={(e) => setAboutHead(e.target.checked)} />
+          The adult is the headteacher (the headteacher will not be told)
+        </label>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           disabled={!text.trim() || busy}
           onClick={async () => {
             setBusy(true);
-            const res = await fetch("/api/concerns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pupilId, type: "SAFEGUARDING_ROUTE", body: text }) });
+            const res = await fetch("/api/concerns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pupilId, type: "SAFEGUARDING_ROUTE", body: text, aboutAdult, aboutHeadteacher: aboutAdult && aboutHead }) });
             setBusy(false);
             if (res.ok) {
               setText("");
+              setAboutAdult(false);
+              setAboutHead(false);
               setOpen(false);
               setMsg("Sent to the safeguarding lead. Thank you.");
             } else {

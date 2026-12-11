@@ -29,6 +29,14 @@ export const TEMPLATES = {
     text: "You have been asked to provide a document or advice about a child through eSEND. Open the link below. To protect the child's information we will email you a one-time code when you open it. The link works for 14 days.",
   },
   secureCode: { subject: "Your eSEND one-time code", text: "Your one-time code is below. It works for 10 minutes. If you did not ask for it, ignore this email." },
+  ladoReferral: {
+    subject: "Concern about an adult working with a child, raised through eSEND",
+    text: "A concern about an adult who works with a child has been raised through eSEND at a school in your area. Please contact the school's headteacher or designated safeguarding lead. This message holds no personal details by design.",
+  },
+  virtualSchool: {
+    subject: "A looked-after or previously looked-after child with SEN has been recorded in eSEND",
+    text: "A school in your area has recorded that a child with special educational needs is looked after or previously looked after. Please contact the school's SENCo. This message holds no personal details by design.",
+  },
 
 } as const;
 export type Template = keyof typeof TEMPLATES;

@@ -16,6 +16,7 @@ export const SETTINGS = {
   reviewCirculateWeeksBefore: { label: "Weeks before the review meeting to circulate the pack", min: 0, max: 8, default: 2, group: "Annual reviews" },
   reviewSchoolReportWeeksAfter: { label: "Weeks after the meeting for the school's report to the LA", min: 0, max: 8, default: 2, group: "Annual reviews" },
   reviewLaDecisionWeeksAfter: { label: "Weeks after the meeting for the LA decision", min: 0, max: 12, default: 4, group: "Annual reviews" },
+  reviewAdviserNoticeWeeks: { label: "Weeks before the review meeting to tell health and other advisers", min: 2, max: 12, default: 6, group: "Annual reviews" },
   reviewMonthsUnder5: { label: "Months between reviews for a child under 5", min: 3, max: 12, default: 6, group: "Annual reviews" },
   // T3: hourly costs for the costed provision map (placeholders; each school sets its own, including on-costs).
   rateTa: { label: "Teaching assistant, cost per hour (£)", min: 0, max: 500, default: 18, group: "Provision costs" },

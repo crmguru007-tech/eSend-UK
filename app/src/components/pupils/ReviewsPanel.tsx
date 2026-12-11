@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ReviewStatutory } from "./ReviewStatutory";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { ratingLabel } from "@/lib/ratings";
 import { DECISION_RIGHTS, OUTCOME_PROGRESS, PLAN_SECTIONS, PROVISION_EFFECTIVE, RECOMMENDATION_LABELS, needsPfa, type MeetingRecord, type Recommendation } from "@/lib/review-rules";
@@ -103,6 +104,7 @@ export function ReviewsPanel({ pupilId, contributorOptions, planItems }: { pupil
             ))}
           </ul>
           {lead && <LeadTools pack={p} options={contributorOptions} act={act} />}
+          <ReviewStatutory packId={p.id} staff={contributorOptions.filter((o) => o.kind === "SCHOOL").map((o) => ({ id: o.userId, name: o.name }))} />
           {p.snapshotJson && <SnapshotView s={p.snapshotJson} />}
           {lead && !p.reportSentAt && <MeetingRecordForm pack={p} items={planItems} act={act} />}
           {p.meetingRecordJson && <MeetingSummary r={p.meetingRecordJson} />}
