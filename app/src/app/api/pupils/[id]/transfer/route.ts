@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { AuthzError, requirePupilAccess, withAuthz } from "@/lib/authz";
+import { AuthzError, requirePupilAccess, withAuthz, reauthRedirect } from "@/lib/authz";
 import { pupilBundle } from "@/lib/export-bundle";
 import { writeAudit } from "@/lib/audit";
 import { viewerFor } from "@/lib/sensitivity-server";
@@ -10,6 +10,8 @@ import { cleanText } from "@/lib/input";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  const again = reauthRedirect(user, req);
+  if (again) return again;
   const { id } = await params;
   return withAuthz(async () => {
     if (!["SENCO", "HEADTEACHER"].includes(user.role)) throw new AuthzError("FORBIDDEN", 403);

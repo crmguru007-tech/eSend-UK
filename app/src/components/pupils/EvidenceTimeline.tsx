@@ -288,6 +288,8 @@ const KIND: Record<string, "delivery" | "observation" | "comment" | undefined> =
 function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: Item; mine: boolean; canWithdrawAny: boolean; isFamily: boolean; onDone: () => void }) {
   const kind = KIND[item.type];
   const [mode, setMode] = useState<"withdraw" | "edit" | "history" | null>(null);
+  // Q15: mark a mistake (wrong pupil, wrong date, duplicate) as entered in error.
+  const [inError, setInError] = useState(false);
   const [text, setText] = useState("");
   const [history, setHistory] = useState<{ version: number; editedAt: string; comment: string | null; snapshotJson: { body?: string; note?: string; status?: string } }[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -310,7 +312,7 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
           : await fetch("/api/entries", {
               method: "POST",
               headers: json,
-              body: JSON.stringify(mode === "edit" ? { kind, id: item.id, action: "edit", body: text } : { kind, id: item.id, action: "withdraw", reason: text }),
+              body: JSON.stringify(mode === "edit" ? { kind, id: item.id, action: "edit", body: text } : { kind, id: item.id, action: "withdraw", reason: text, enteredInError: inError }),
             });
     if (!res.ok) return setErr("That did not work. Please try again.");
     setMode(null);
@@ -352,6 +354,11 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          {mode === "withdraw" && (
+            <label className="flex items-center gap-1 text-xs">
+              <input type="checkbox" checked={inError} onChange={(e) => setInError(e.target.checked)} /> Entered in error (wrong pupil, wrong date or a duplicate)
+            </label>
+          )}
           {mode === "edit" && kind === "delivery" && (
             <>
               <select className={field} value={status} onChange={(e) => setStatus(e.target.value)}>

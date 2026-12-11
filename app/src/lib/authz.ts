@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Pupil, Role } from "@prisma/client";
 import { prisma } from "./db";
-import type { SessionUser } from "./auth";
+import { hasRecentAuth, type SessionUser } from "./auth";
 import { canAmendPlan, canImportPlan, isParentPool } from "./rbac";
 
 /**
@@ -34,6 +34,18 @@ export class AuthzError extends Error {
 }
 
 const forbidden = (code = "FORBIDDEN") => new AuthzError(code, 403);
+
+/** Q11: for a download opened as a link, send the person to confirm who they are, then back to the download. */
+export function reauthRedirect(user: SessionUser, req: Request) {
+  if (hasRecentAuth(user)) return null;
+  const url = new URL(req.url);
+  return NextResponse.redirect(new URL(`/reauth?next=${encodeURIComponent(url.pathname + url.search)}`, url), 303);
+}
+
+/** Q11: exporting, amending, issuing and permission changes need a sign-in or re-authentication in the last 15 minutes. */
+export function requireRecentAuth(user: SessionUser) {
+  if (!hasRecentAuth(user)) throw new AuthzError("REAUTH_REQUIRED", 401);
+}
 const notFound = () => new AuthzError("NOT_FOUND", 404);
 
 /** Turn an AuthzError into a JSON response; rethrow anything else. */
@@ -64,13 +76,26 @@ async function inPupilsLa(user: SessionUser, pupil: Pupil) {
   return Boolean(school?.laId && school.laId === user.organisationId);
 }
 
+/** Q12: an open break-glass grant for this person and child. */
+async function activeGrant(userId: string, pupilId: string, now = new Date()) {
+  const rows = await prisma.breakGlassAccess.findMany({ where: { userId, pupilId, endedAt: null } });
+  return rows.some((r) => r.startsAt && r.endsAt && r.startsAt <= now && r.endsAt > now);
+}
+
 export async function requirePupilAccess(
   user: SessionUser,
   pupilId: string,
   mode: AccessMode = "read"
 ): Promise<Pupil> {
   if (!pupilId || typeof pupilId !== "string") throw notFound();
-  if (user.role === "SYSTEM_ADMIN") throw forbidden("SYSADMIN_NO_PUPIL");
+  if (user.role === "SYSTEM_ADMIN") {
+    // Q12: supplier support only through a time-limited grant the school approved. Read only.
+    if (mode === "read" && (await activeGrant(user.id, pupilId))) {
+      const p = await prisma.pupil.findUnique({ where: { id: pupilId } });
+      if (p) return p;
+    }
+    throw forbidden("SYSADMIN_NO_PUPIL");
+  }
 
   const pupil = await prisma.pupil.findUnique({ where: { id: pupilId } });
   if (!pupil) throw notFound();
@@ -92,7 +117,11 @@ export async function requirePupilAccess(
   // Local authority: only pupils at schools in its own area; may read and work on the plan.
   if (isLaRole(user.role)) {
     if (mode !== "read" && mode !== "plan") throw forbidden();
-    if (!(await inPupilsLa(user, pupil))) throw forbidden();
+    if (!(await inPupilsLa(user, pupil))) {
+      // Q12: emergency safeguarding access to a child outside the council's area, read only.
+      if (mode === "read" && (await activeGrant(user.id, pupilId))) return pupil;
+      throw forbidden();
+    }
     return pupil;
   }
 

@@ -31,6 +31,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!thirdPartyVisible(a, user)) throw new AuthzError("NOT_FOUND", 404);
     const bytes = await readStored(a.storageKey);
     if (sha256(bytes) !== a.checksum) throw new AuthzError("INTEGRITY_FAILURE", 500);
+    // Q14: every download is logged.
+    await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_DOWNLOADED", entityType: "Attachment", entityId: a.id, after: { pupilId: pupil.id, kind: a.kind } });
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": MIME[a.fileType] ?? "application/octet-stream",

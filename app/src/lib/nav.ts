@@ -26,6 +26,7 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
         label: "Family",
         match: (p) => p.startsWith("/app/parent"),
       },
+      { href: "/app/privacy", label: "Your data", match: (p) => p.startsWith("/app/privacy") },
       { href: "/app/alerts", label: "Alerts", match: (p) => p.startsWith("/app/alerts") },
     ];
   }
@@ -109,7 +110,8 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     items.push({ href: "/app/setup", label: "Set-up", match: (p) => p.startsWith("/app/setup") });
   }
   if (role === "HEADTEACHER" || role === "LA_ADMIN") {
-    items.push({ href: "/app/settings", label: "Settings", match: (p) => p.startsWith("/app/settings") });
+    items.push({ href: "/app/settings", label: "Settings", match: (p) => p.startsWith("/app/settings") && !p.startsWith("/app/settings/access-review") });
+    items.push({ href: "/app/settings/access-review", label: "Access review", match: (p) => p.startsWith("/app/settings/access-review") });
   }
   if (role === "DPO" || role === "HEADTEACHER") {
     items.push({ href: "/app/dpo", label: "Data protection", match: (p) => p.startsWith("/app/dpo") });
@@ -168,7 +170,8 @@ export function canAccessPath(role: Role | string, pathname: string): boolean {
     return canManagePupils(role as Role);
   }
   if (pathname.startsWith("/app/pupils")) {
-    if (role === "SYSTEM_ADMIN") return false;
+    // Q12: support staff reach a record only through an approved, time-limited grant; the page checks it.
+    if (role === "SYSTEM_ADMIN") return true;
     if (isParentPool(role as Role)) return true;
     return [
       "SENCO",

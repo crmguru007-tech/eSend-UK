@@ -3,6 +3,8 @@ import { getSessionUser } from "@/lib/auth";
 import { homeForRole } from "@/lib/nav";
 import { AccessDenied } from "@/components/ui/AccessDenied";
 import { Breaches, RetentionReview, Sars } from "./ui";
+import { Complaints, ExportApprovals, RecordsAndRetention } from "./governance-ui";
+import { BreakGlassPanel } from "@/components/admin/AccessGovernance";
 
 export default async function DpoPage() {
   const user = await getSessionUser();
@@ -19,7 +21,11 @@ export default async function DpoPage() {
       </div>
       <Sars />
       <Breaches />
+      <Complaints />
+      <BreakGlassPanel canDecide />
+      <ExportApprovals isHead={user.role === "HEADTEACHER"} />
       <RetentionReview isHead={user.role === "HEADTEACHER"} />
+      <RecordsAndRetention />
     </div>
   );
 }

@@ -14,7 +14,7 @@ function AlertBell() {
   useEffect(() => {
     let live = true;
     const check = () =>
-      fetch("/api/notifications")
+      fetch("/api/notifications", { headers: { "x-esend-background": "1" } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => live && d && setUnread(d.unread))
         .catch(() => undefined);

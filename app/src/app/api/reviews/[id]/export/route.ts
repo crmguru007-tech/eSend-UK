@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AuthzError, PROFESSIONAL_ROLES, requirePupilAccess, withAuthz } from "@/lib/authz";
+import { AuthzError, PROFESSIONAL_ROLES, requirePupilAccess, withAuthz, reauthRedirect } from "@/lib/authz";
 import { isParentPool } from "@/lib/rbac";
 import { packBlocks, toDocx, toHtml } from "@/lib/review-export";
 import { writeAudit } from "@/lib/audit";
@@ -10,6 +10,8 @@ import { writeAudit } from "@/lib/audit";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  const again = reauthRedirect(user, req);
+  if (again) return again;
   const { id } = await params;
   return withAuthz(async () => {
     // Same people who see the pack's contents on screen: school leads and the LA, not families or outside services.

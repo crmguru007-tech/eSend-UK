@@ -18,6 +18,7 @@ const ERROR_TEXT: Record<string, string> = {
     "Two-step verification is not set up for this account yet. Use your invite or set-up link, or ask your school admin for a new one.",
   ACCESS_REVOKED: "Access to this account has been revoked.",
   ACCESS_EXPIRED: "Access to this account has expired.",
+  ACCOUNT_SUSPENDED: "This account was paused because it was not used for 90 days. Ask your school or council administrator to turn it back on.",
 };
 
 const DEMO_ACCOUNTS = [

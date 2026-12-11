@@ -3,7 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, withAuthz } from "@/lib/authz";
 import { cleanText } from "@/lib/input";
-import { RECORD_TYPE, RetentionError, blockers, dueForDisposal, executeDisposal } from "@/lib/retention";
+import { OUTCOME_TYPES, RECORD_TYPE, RetentionError, blockers, dueForDisposal, executeDisposal } from "@/lib/retention";
 import { writeAudit } from "@/lib/audit";
 
 const ROLES = ["DPO", "HEADTEACHER"];
@@ -34,6 +34,22 @@ export async function POST(req: Request) {
   return withAuthz(async () => {
     const b = await req.json().catch(() => ({}));
     const audit = (action: string, entityId: string, after?: unknown) => writeAudit({ tenantId, actorId: user.id, actorRole: user.role, action, entityType: "DisposalRequest", entityId, after });
+    if (b.action === "setPolicy") {
+      // Q19: a period per case outcome with its owner and source.
+      if (!["HEADTEACHER", "DPO"].includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
+      const type = String(b.recordType || "");
+      if (!(type in OUTCOME_TYPES)) throw new AuthzError("INVALID_TYPE", 400);
+      const years = Number(b.years);
+      if (!Number.isInteger(years) || years < 1 || years > 100) throw new AuthzError("INVALID_YEARS", 400);
+      const owner = cleanText(b.owner, 200);
+      const source = cleanText(b.source, 300);
+      if (!owner || !source) throw new AuthzError("OWNER_AND_SOURCE_REQUIRED", 400);
+      const existing = await prisma.retentionPolicy.findFirst({ where: { tenantId, recordType: type } });
+      if (existing) await prisma.retentionPolicy.update({ where: { id: existing.id }, data: { retainUntilYears: years, owner, source } });
+      else await prisma.retentionPolicy.create({ data: { tenantId, recordType: type, retainUntilYears: years, owner, source } });
+      await writeAudit({ tenantId, actorId: user.id, actorRole: user.role, action: "RETENTION_PERIOD_SET", entityType: "RetentionPolicy", entityId: tenantId, after: { recordType: type, years, owner, source } });
+      return NextResponse.json({ ok: true });
+    }
     if (b.action === "setYears") {
       if (user.role !== "HEADTEACHER") throw new AuthzError("FORBIDDEN", 403);
       const years = Number(b.years);

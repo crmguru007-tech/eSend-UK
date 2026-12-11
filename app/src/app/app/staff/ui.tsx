@@ -10,6 +10,7 @@ type Person = {
   role: string;
   accessExpiresAt: string | null;
   accessRevokedAt: string | null;
+  suspendedAt?: string | null;
   passwordSetRequired: boolean;
   mfaSetupPending?: boolean;
   restrictedSections: string[] | null;
@@ -149,12 +150,18 @@ function PersonRow({
           {p.accessRevokedAt && <Badge tone="danger">access ended</Badge>}
           {!p.accessRevokedAt && p.passwordSetRequired && <Badge tone="warn">invited, not signed up</Badge>}
           {!p.accessRevokedAt && !p.passwordSetRequired && p.mfaSetupPending && <Badge tone="warn">two-step set-up pending</Badge>}
+          {!p.accessRevokedAt && p.suspendedAt && <Badge tone="warn">paused: not used for 90 days</Badge>}
           {p.designatedSafeguardingLead && <Badge tone="info">safeguarding lead</Badge>}
           {!p.accessRevokedAt && p.accessExpiresAt && <Badge tone={expired ? "danger" : "info"}>{expired ? "expired" : "ends"} {day(p.accessExpiresAt)}</Badge>}
         </span>
       </div>
       {!p.accessRevokedAt && !self && (
         <div className="flex flex-wrap gap-3 text-xs">
+          {p.suspendedAt && (
+            <button className="underline" onClick={() => void call("/api/access/reactivate", { userId: p.id }, `${p.name}'s account is back on.`)}>
+              Turn account back on
+            </button>
+          )}
           <button className="underline" onClick={() => setMode(mode === "expiry" ? null : "expiry")}>Set end date</button>
           <button className="underline" onClick={() => setMode(mode === "cover" ? null : "cover")}>Arrange cover</button>
           <button className="underline" onClick={() => setMode(mode === "handover" ? null : "handover")}>Leaver: hand over work</button>

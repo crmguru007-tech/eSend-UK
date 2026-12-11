@@ -1,3 +1,4 @@
+import { CONFIDENTIAL_FOOTER } from "./review-export";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
@@ -209,5 +210,6 @@ export function timelineCsv(items: TimelineItem[]): string {
   const rows = items.map((i) =>
     [i.at, i.type, i.provisionRef, i.outcomeRef, i.authorName, i.authorRole, i.status, i.audience, i.lateEntry ? "yes" : "", i.summary].map(cell).join(",")
   );
-  return [header.join(","), ...rows].join("\r\n") + "\r\n";
+  // Q7: every export carries the confidentiality notice.
+  return [header.join(","), ...rows, "", cell(CONFIDENTIAL_FOOTER)].join("\r\n") + "\r\n";
 }

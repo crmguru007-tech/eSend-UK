@@ -2,6 +2,7 @@ import { addMonths } from "date-fns";
 import type { Prisma, Role } from "@prisma/client";
 import { prisma } from "./db";
 import { compileSar } from "./trust";
+import { CONFIDENTIAL_FOOTER } from "./review-export";
 import { isParentPool } from "./rbac";
 import { PROFESSIONAL_ROLES } from "./authz";
 
@@ -76,6 +77,7 @@ export function releasePack(draft: Awaited<ReturnType<typeof sarDraft>>, redacti
     }),
     withheld: redactions.length,
     generatedAt: new Date().toISOString(),
+    confidentiality: CONFIDENTIAL_FOOTER,
   };
 }
 

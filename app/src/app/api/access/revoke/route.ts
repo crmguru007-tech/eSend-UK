@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, revokeAllSessions } from "@/lib/auth";
+import { getSessionUser, hasRecentAuth, revokeAllSessions } from "@/lib/auth";
 import { requireCanAdministerUser, withAuthz } from "@/lib/authz";
 import { flagStaffLeaving } from "@/lib/accountability";
 
 export async function POST(req: Request) {
   const actor = await getSessionUser();
   if (!actor) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  if (!hasRecentAuth(actor)) return NextResponse.json({ error: "REAUTH_REQUIRED" }, { status: 401 });
   return withAuthz(async () => {
     const { userId } = await req.json().catch(() => ({}));
     const target = await requireCanAdministerUser(actor, userId);

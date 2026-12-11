@@ -1,3 +1,4 @@
+import { hasRecentAuth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getSessionUser, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -46,6 +47,7 @@ export async function GET(_req: Request, ctx: Ctx) {
 export async function POST(req: Request, ctx: Ctx) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  if (!hasRecentAuth(user)) return NextResponse.json({ error: "REAUTH_REQUIRED" }, { status: 401 });
   return withAuthz(async () => {
     const pupil = await guard(user, (await ctx.params).id);
     const body = await req.json().catch(() => ({}));
@@ -83,6 +85,7 @@ export async function POST(req: Request, ctx: Ctx) {
 export async function DELETE(req: Request, ctx: Ctx) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  if (!hasRecentAuth(user)) return NextResponse.json({ error: "REAUTH_REQUIRED" }, { status: 401 });
   return withAuthz(async () => {
     const pupil = await guard(user, (await ctx.params).id);
     const blockId = new URL(req.url).searchParams.get("blockId");

@@ -65,7 +65,7 @@ describe("school days and plan banner (N1, N3)", () => {
 describe("unassigned and staffing alerts (N3, N7)", () => {
   it("alerts the SENCo once when provision is still unassigned after 10 school days", async () => {
     expect(await flagUnassignedProvision()).toBe(1);
-    expect(db.notification.rows.some((n) => n.userId === u.sencoA.id && /not assigned/.test(n.title))).toBe(true);
+    expect(db.notification.rows.some((n) => n.userId === u.sencoA.id && /not assigned/.test(String(n.title)))).toBe(true);
     expect(await flagUnassignedProvision()).toBe(0);
   });
   it("does not alert inside the 10 school days", async () => {

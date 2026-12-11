@@ -1,3 +1,4 @@
+import { hasRecentAuth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { notifyPlanChange } from "@/lib/notify";
 import { getSessionUser } from "@/lib/auth";
@@ -10,6 +11,7 @@ import { cleanText } from "@/lib/input";
 export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  if (!hasRecentAuth(user)) return NextResponse.json({ error: "REAUTH_REQUIRED" }, { status: 401 });
   if (!(await mayAmendPlans(user))) return NextResponse.json({ error: "PLAN_AMEND_FORBIDDEN" }, { status: 403 });
   return withAuthz(async () => {
     const body = await req.json().catch(() => ({}));

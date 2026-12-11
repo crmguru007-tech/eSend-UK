@@ -11,6 +11,7 @@ import { expireDocumentRequests, sendRequestPrompts } from "../src/lib/requests"
 import { sendAdviceReminders } from "../src/lib/advice";
 import { sendAmendmentDeadlineAlerts } from "../src/lib/amendment-proposals";
 import { flagExpiredStaff, flagUnassignedProvision } from "../src/lib/accountability";
+import { anomalyAlerts, expireUnreviewedAccess, suspendDormantAccounts } from "../src/lib/governance";
 
 endExpiredCovers()
   .then(() => notifyOverdue())
@@ -21,6 +22,9 @@ endExpiredCovers()
   .then(() => sendAmendmentDeadlineAlerts())
   .then(() => flagUnassignedProvision())
   .then(() => flagExpiredStaff())
+  .then(() => suspendDormantAccounts())
+  .then(() => expireUnreviewedAccess())
+  .then(() => anomalyAlerts())
   .then(() => queueWeeklyDigests())
   .then(() => regenerateAll())
   .then((r) => console.log(`Checked ${r.pupils} pupils, created ${r.created} expected sessions.`))

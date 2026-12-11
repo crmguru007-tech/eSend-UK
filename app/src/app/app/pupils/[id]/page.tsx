@@ -48,6 +48,8 @@ import { SpecificityPanel } from "@/components/pupils/SpecificityPanel";
 import { OutcomeProgressPanel } from "@/components/pupils/OutcomeProgressPanel";
 import { activeLink } from "@/lib/advice";
 import { officialPlanLine } from "@/lib/plan-banner";
+import { activeBreakGlass, logRecordView } from "@/lib/governance";
+import { PrivacyPanel } from "@/components/pupils/PrivacyPanel";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -59,7 +61,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
   if (!user) redirect("/login");
   const { id } = await params;
 
-  if (user.role === "SYSTEM_ADMIN") {
+  if (user.role === "SYSTEM_ADMIN" && !(await activeBreakGlass(user.id, id))) {
     return (
       <AccessDenied
         homeHref={homeForRole(user.role)}
@@ -97,6 +99,8 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       </div>
     );
   }
+  // Q6: every view is logged (at most once an hour per person) so the family can see who looked.
+  await logRecordView(user, pupil.id, pupil.tenantId);
 
   const plan = await prisma.ehcpVersion.findFirst({
     where: { pupilId: id },
@@ -247,6 +251,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
 
       <PupilAccessPanel pupilId={id} canManage={manageAccess} />
       {manageAccess && user.organisationId === pupil.tenantId && <DualRegistrationPanel pupilId={id} />}
+      {(isParentPool(user.role) || (["HEADTEACHER", "DPO", "SENCO"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <PrivacyPanel pupilId={id} />}
       <RightsPanel pupilId={id} canDecide={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} />
       {["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId && (
         <p className="text-sm">

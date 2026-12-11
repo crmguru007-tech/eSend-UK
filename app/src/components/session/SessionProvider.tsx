@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ReauthPrompt } from "./ReauthPrompt";
 
 export type ClientUser = {
   id: string;
@@ -21,7 +22,7 @@ type SessionContextValue = {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-const KEEPALIVE_MS = 1000 * 60 * 4; // every 4 minutes while tab visible
+const KEEPALIVE_MS = 1000 * 60 * 2; // every 2 minutes, only after activity
 
 export function SessionProvider({
   children,
@@ -61,26 +62,33 @@ export function SessionProvider({
 
   useEffect(() => {
     if (!user) return;
-
+    // Q11: the server signs a person out after a spell without activity (15 minutes for staff, 30 for
+    // families). The keep-alive only runs after real activity, so an idle open tab does not stay signed in.
+    let active = false;
+    let lastTick = Date.now();
     const tick = () => {
-      if (document.visibilityState === "visible") {
-        void fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).then(async (res) => {
-          if (res.status === 401) {
-            setUser(null);
-            window.location.href = "/login?reason=session_expired";
-          }
-        });
-      }
+      lastTick = Date.now();
+      active = false;
+      void fetch("/api/auth/refresh", { method: "POST", credentials: "include" }).then(async (res) => {
+        if (res.status === 401) {
+          setUser(null);
+          window.location.href = "/login?reason=session_expired";
+        }
+      });
     };
-
-    const id = window.setInterval(tick, KEEPALIVE_MS);
-    const onVis = () => {
-      if (document.visibilityState === "visible") tick();
+    const onActivity = () => {
+      active = true;
+      // Coming back after a while: check straight away, so an expired sign-in shows at once.
+      if (Date.now() - lastTick > 60_000) tick();
     };
-    document.addEventListener("visibilitychange", onVis);
+    const id = window.setInterval(() => {
+      if (active && document.visibilityState === "visible") tick();
+    }, KEEPALIVE_MS);
+    const events = ["keydown", "pointerdown", "scroll"] as const;
+    for (const e of events) window.addEventListener(e, onActivity, { passive: true });
     return () => {
       window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVis);
+      for (const e of events) window.removeEventListener(e, onActivity);
     };
   }, [user]);
 
@@ -89,7 +97,12 @@ export function SessionProvider({
     [user, loading, refresh, logout]
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      {children}
+      {user && <ReauthPrompt mfa={user.mfaEnabled} />}
+    </SessionContext.Provider>
+  );
 }
 
 export function useSession() {

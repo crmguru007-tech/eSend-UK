@@ -127,6 +127,10 @@ model User {
   passwordSetRequired        Boolean            @default(false)
   accessRevokedAt            DateTime?
   accessExpiresAt            DateTime?
+  /// Q10: last successful sign-in; accounts unused for 90 days are suspended.
+  lastLoginAt                DateTime?
+  suspendedAt                DateTime?
+  suspendedReason            String?
   identityPool               String             @default("professional")
   /// A3: plan sections (letters A-K) this person may not see, set by the headteacher or school admin.
   restrictedSections         Json?
@@ -175,6 +179,8 @@ model Session {
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
+  /// Q11: last time the person proved who they are (sign-in or re-authentication).
+  reauthAt   DateTime?
 }
 
 model Pupil {
@@ -239,13 +245,15 @@ model DualRegistration {
 }
 
 model PupilAssignment {
-  id        String   @id @default(cuid())
-  pupilId   String
-  pupil     Pupil    @relation(fields: [pupilId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  pupilId    String
+  pupil      Pupil     @relation(fields: [pupilId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  /// Q9: last confirmed in a quarterly access review.
+  reviewedAt DateTime?
 
   @@unique([pupilId, userId])
 }
@@ -647,6 +655,9 @@ model RetentionPolicy {
   tenantId         String
   recordType       String
   retainUntilYears Int      @default(25)
+  /// Q19: who owns this period and where it comes from (e.g. the IRMS toolkit or the LA's schedule).
+  owner            String?
+  source           String?
   updatedAt        DateTime @updatedAt
 }
 
@@ -1347,6 +1358,8 @@ model CaseLink {
   basis       String
   endedAt     DateTime?
   endedReason String?
+  /// Q9: last confirmed in a quarterly access review.
+  reviewedAt  DateTime?
 
   @@index([pupilId, userId])
 }
@@ -1363,4 +1376,81 @@ model ChronologyEntry {
   createdAt DateTime @default(now())
 
   @@index([pupilId])
+}
+
+/// Q12: time-limited emergency access. SAFEGUARDING: a named LA admin, 24 hours at most, reviewed within
+/// 2 working days. SUPPORT: supplier support, approved by the school, 4 hours at most. Read only.
+model BreakGlassAccess {
+  id           String    @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  userId       String
+  kind         String
+  reason       String
+  requestedAt  DateTime  @default(now())
+  approvedById String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  endedAt      DateTime?
+  reviewDueAt  DateTime?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewNote   String?
+
+  @@index([pupilId, userId])
+  @@index([tenantId])
+}
+
+/// Q17: data protection complaints to the controller (Data (Use and Access) Act 2025 s103, in force
+/// 19 June 2026): acknowledged within 30 days, investigated without undue delay, outcome told.
+model DataComplaint {
+  id             String    @id @default(cuid())
+  tenantId       String
+  pupilId        String?
+  raisedById     String
+  body           String
+  /// RECEIVED | ACKNOWLEDGED | RESPONDED | CLOSED
+  status         String    @default("RECEIVED")
+  ackDueAt       DateTime
+  acknowledgedAt DateTime?
+  outcome        String?
+  respondedAt    DateTime?
+  handledById    String?
+  createdAt      DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+/// Q5: a family asks for a change to who can see the plan; the decision is recorded and shown.
+model AccessChangeRequest {
+  id           String    @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  raisedById   String
+  body         String
+  /// OPEN | AGREED | REFUSED
+  status       String    @default("OPEN")
+  decidedById  String?
+  decisionNote String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// Q14: a bulk export (whole-school export or another bulk download) needs a second person to approve.
+model ExportApproval {
+  id            String    @id @default(cuid())
+  tenantId      String
+  kind          String
+  requestedById String
+  reason        String
+  /// PENDING | APPROVED | REFUSED | USED
+  status        String    @default("PENDING")
+  decidedById   String?
+  decidedAt     DateTime?
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([tenantId])
 }
