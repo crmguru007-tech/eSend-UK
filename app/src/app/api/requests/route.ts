@@ -6,6 +6,7 @@ import { isParentPool } from "@/lib/rbac";
 import { councilModeForPupil } from "@/lib/council";
 import { cleanText } from "@/lib/input";
 import {
+  sectionsOf,
   RequestError,
   canEdit,
   canSee,
@@ -60,6 +61,7 @@ export async function GET(req: Request) {
             // T10: a referrer sees only acknowledgement and considering or not proceeding.
             tracker: r.route === "R6" && r.requesterUserId === user.id && !isParentPool(user.role) ? referrerTracker(r) : tracker(r, sendCase?.status ?? "READINESS_DRAFT", new Date(), sendiassText(await directoryEntryFor(r))),
             letters: await lettersFor(r),
+            sections: sectionsOf(r),
             readiness: editable || r.requesterUserId === user.id ? await readinessFor(pupil, r) : null,
           };
         })

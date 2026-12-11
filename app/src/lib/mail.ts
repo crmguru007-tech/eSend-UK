@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { appBaseUrl } from "./invites";
 
@@ -136,19 +137,19 @@ export async function deliverQueued(adapter: MailAdapter = adapterFromEnv(), lim
   for (const m of batch) {
     const t = TEMPLATES[m.template as Template];
     if (!t) {
-      await prisma.emailOutbox.update({ where: { id: m.id }, data: { status: "FAILED", lastError: "UNKNOWN_TEMPLATE", link: null } });
+      await prisma.emailOutbox.update({ where: { id: m.id }, data: { status: "FAILED", lastError: "UNKNOWN_TEMPLATE", link: null, valuesJson: Prisma.DbNull } });
       failed++;
       continue;
     }
     try {
       await adapter.send({ to: m.toEmail, subject: t.subject, text: `${emailText(m.template as Template, (m as { valuesJson?: unknown }).valuesJson)}\n\n${m.link ?? appBaseUrl()}\n\nIf you were not expecting this, you can ignore it.` });
-      await prisma.emailOutbox.update({ where: { id: m.id }, data: { status: "SENT", sentAt: new Date(), attempts: m.attempts + 1, link: null } });
+      await prisma.emailOutbox.update({ where: { id: m.id }, data: { status: "SENT", sentAt: new Date(), attempts: m.attempts + 1, link: null, valuesJson: Prisma.DbNull } });
       sent++;
     } catch (e) {
       const attempts = m.attempts + 1;
       await prisma.emailOutbox.update({
         where: { id: m.id },
-        data: { attempts, lastError: String((e as Error).message).slice(0, 200), status: attempts >= MAX_ATTEMPTS ? "FAILED" : "QUEUED", link: attempts >= MAX_ATTEMPTS ? null : m.link },
+        data: { attempts, lastError: String((e as Error).message).slice(0, 200), status: attempts >= MAX_ATTEMPTS ? "FAILED" : "QUEUED", link: attempts >= MAX_ATTEMPTS ? null : m.link, ...(attempts >= MAX_ATTEMPTS ? { valuesJson: Prisma.DbNull } : {}) },
       });
       failed++;
     }

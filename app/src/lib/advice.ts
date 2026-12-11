@@ -94,7 +94,7 @@ export async function requestAdvice(user: SessionUser, pupil: Pupil, b: Record<s
     },
   });
   if (adviserUserId) {
-    await prisma.caseLink.create({ data: { caseId: sendCase.id, pupilId: pupil.id, userId: adviserUserId, scope: "ADVICE", grantedById: user.id, basis: `Advice request ${ar.id}`, endsAt: null } });
+    await prisma.caseLink.create({ data: { caseId: sendCase.id, pupilId: pupil.id, userId: adviserUserId, scope: "ADVICE", startsAt: new Date(), grantedById: user.id, basis: `Advice request ${ar.id}`, endsAt: null } });
     await notify([adviserUserId], "request", "You have been asked for advice for an EHC needs assessment", `/app/pupils/${pupil.id}`);
   } else {
     await createSecureLink({ purpose: "ADVICE", targetId: ar.id, pupilId: pupil.id, tenantId: pupil.tenantId, email: adviserEmail, name: adviserName, createdById: user.id });

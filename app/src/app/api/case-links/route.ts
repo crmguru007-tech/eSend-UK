@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     const basis = cleanText(b.basis, 300);
     if (!basis) throw new AuthzError("BASIS_REQUIRED", 400);
     const c = await caseFor(pupil);
-    const link = await prisma.caseLink.create({ data: { caseId: c.id, pupilId: pupil.id, userId: target.id, scope: b.scope, endsAt, grantedById: user.id, basis } });
+    const link = await prisma.caseLink.create({ data: { caseId: c.id, pupilId: pupil.id, userId: target.id, scope: b.scope, startsAt: new Date(), endsAt, grantedById: user.id, basis } });
     await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "CASE_LINK_GRANTED", entityType: "CaseLink", entityId: link.id, after: { userId: target.id, scope: b.scope, endsAt } });
     return NextResponse.json({ link });
   });
