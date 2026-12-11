@@ -141,6 +141,12 @@ async function main() {
   }
   r = await s.get(`/api/pupils/${pupilId}/transfer`);
   check("transfer bundle", r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
+  // Q14: a bulk export needs a second person's approval first.
+  const exReq = await who.head.post("/api/dpo/export-approvals", { action: "request", kind: "SCHOOL_EXPORT", reason: "End of contract" });
+  r = await who.head.get("/api/school/export");
+  check("school export refused before approval", r.status === 409, String(r.status));
+  const exOk = await who.dpo.post("/api/dpo/export-approvals", { action: "decide", id: exReq.json?.approval?.id, approve: true });
+  check("DPO approves the export", exOk.status === 200, String(exOk.status));
   r = await who.head.get("/api/school/export");
   check("school export", r.status === 200, `${r.status} ${r.text.slice(0, 120)}`);
   r = await who.sys.post("/api/admin/organisations", { type: "LA", name: "Smoke LA", admin: { name: "Smoke Admin", email: `smoke${Date.now()}@la.test`, role: "LA_ADMIN" } });

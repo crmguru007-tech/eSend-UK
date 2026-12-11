@@ -159,7 +159,7 @@ async function main() {
   const fd = await who.laadmin.put("/api/la/safeguarding-contact", { email: "mash@council.test" });
   check("LA sets its front door email", ok2(fd), String(fd.status));
   const raised = await who.parent.post("/api/concerns", { pupilId, type: "SAFEGUARDING_ROUTE", body: "Worried about bruises" });
-  check("family raises a safeguarding concern", ok2(raised) && raised.json.routed.safeguardingLeads === 1 && raised.json.routed.frontDoor === true, JSON.stringify(raised.json).slice(0, 200));
+  check("family raises a safeguarding concern", ok2(raised) && raised.json.routed.safeguardingLeads === 2 /* the seeded head and the teacher just named */ && raised.json.routed.frontDoor === true, JSON.stringify(raised.json).slice(0, 200));
   const sencoSees = (await who.senco.get(`/api/concerns?pupilId=${pupilId}`)).json.concerns.some((c) => c.type === "SAFEGUARDING_ROUTE");
   const dslSees = (await who.teacher.get(`/api/concerns?pupilId=${pupilId}`)).json?.concerns?.some((c) => c.type === "SAFEGUARDING_ROUTE");
   check("only the safeguarding lead sees it (S4)", !sencoSees && dslSees === true, `senco=${sencoSees} dsl=${dslSees}`);
