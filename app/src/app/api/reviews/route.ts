@@ -160,6 +160,16 @@ export async function POST(req: Request) {
       case "setAttendance": {
         // O5: attendance for the review period, entered by the school until the MIS link exists (W2).
         if (pack.status === "FROZEN") throw new AuthzError("PACK_FROZEN", 409);
+        if (body.fromMis === true) {
+          // W2: take the figure the MIS link last brought in.
+          const s = await prisma.attainmentSummary.findUnique({ where: { pupilId: pupil.id } });
+          if (!s || s.attendanceSource !== "MIS" || s.attendancePercent == null) throw new AuthzError("NO_MIS_ATTENDANCE", 409);
+          const synced = s.attendanceSyncedAt ? new Date(s.attendanceSyncedAt).toLocaleDateString("en-GB", { timeZone: "Europe/London" }) : "";
+          const attendance = { percent: s.attendancePercent, period: s.attendancePeriod || "", source: `School MIS${synced ? `, read ${synced}` : ""}` };
+          const updated = await prisma.reviewPack.update({ where: { id: pack.id }, data: { attendanceJson: attendance } });
+          await audit(pupil.tenantId, pack.id, "REVIEW_ATTENDANCE_SET", attendance);
+          return NextResponse.json({ pack: updated });
+        }
         const percent = Number(body.percent);
         if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new AuthzError("INVALID_PERCENT", 400);
         const period = cleanText(body.period, 100);

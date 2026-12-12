@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { syncAllSchools } from "@/lib/mis";
 import { notifyOverdue } from "@/lib/notify";
 import { timingSafeEqual } from "crypto";
 import { regenerateAll } from "@/lib/provision-setup";
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
   const accessExpired = await step("accessReview", () => expireUnreviewedAccess());
   const anomalies = await step("anomalyAlerts", () => anomalyAlerts());
   const digests = await step("weeklyDigest", () => queueWeeklyDigests());
+  const mis = await step("misLink", () => syncAllSchools());
   const mail = await step("mail", () => deliverQueued());
-  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, adviserNotices, phaseTransfers, dormantSuspended, accessExpired, anomalies, digests, mail, errors }, { status: errors.length ? 207 : 200 });
+  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, adviserNotices, phaseTransfers, dormantSuspended, accessExpired, anomalies, digests, mis, mail, errors }, { status: errors.length ? 207 : 200 });
 }

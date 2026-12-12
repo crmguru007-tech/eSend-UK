@@ -1195,23 +1195,26 @@ model AssessmentRequest {
 
 /// T4: attainment, progress and attendance summary (APP-10). One per pupil, kept up to date.
 model AttainmentSummary {
-  id                    String   @id @default(cuid())
-  pupilId               String   @unique
+  id                    String    @id @default(cuid())
+  pupilId               String    @unique
   tenantId              String
   /// [{ subject, points: [{ date, value }], standardisedScore? }]
   subjectsJson          Json?
   attendancePercent     Float?
   attendancePeriod      String?
+  /// W2: "MIS" when the last attendance figures came from the school's MIS link, otherwise entered by hand.
+  attendanceSource      String?
+  attendanceSyncedAt    DateTime?
   unauthorisedAbsences  Int?
   suspensions           Int?
   exclusions            Int?
-  partTimeTimetable     Boolean  @default(false)
+  partTimeTimetable     Boolean   @default(false)
   partTimeNote          String?
   behaviourNote         String?
   /// S4: only the safeguarding lead sees physical interventions
   physicalInterventions String?
   updatedById           String
-  updatedAt             DateTime @updatedAt
+  updatedAt             DateTime  @updatedAt
 }
 
 /// T16: a letter from the LA, recorded by the requester (or the LA on eSEND), with the dates confirmed.
@@ -1628,4 +1631,20 @@ model SsoState {
   createdAt    DateTime  @default(now())
 
   @@index([expiresAt])
+}
+
+/// W2: one run of the MIS link for a school: what was read, matched and changed. No pupil data in the summary.
+model MisSyncRun {
+  id          String    @id @default(cuid())
+  tenantId    String
+  provider    String
+  startedById String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  /// RUNNING | OK | FAILED
+  status      String
+  summaryJson Json?
+  error       String?
+
+  @@index([tenantId, startedAt])
 }

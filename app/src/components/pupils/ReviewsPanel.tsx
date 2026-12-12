@@ -532,6 +532,9 @@ function LeadTools({ pack, options, act }: { pack: Pack; options: ContributorOpt
           <Button size="sm" disabled={!percent || !period.trim()} onClick={() => void act({ action: "setAttendance", packId: pack.id, percent: Number(percent), period }, "Attendance saved.").then(() => setMode(null))}>
             Save
           </Button>
+          <Button size="sm" variant="secondary" onClick={() => void act({ action: "setAttendance", packId: pack.id, fromMis: true }, "Attendance taken from the school MIS.").then(() => setMode(null))}>
+            Use the MIS figure
+          </Button>
         </div>
       )}
       {(mode === "postpone" || mode === "letter") && (

@@ -7,6 +7,7 @@ import { SettingsForm } from "./ui";
 import { AmendPermissions } from "@/components/admin/AmendPermissions";
 import { FrontDoorContact } from "@/components/admin/FrontDoorContact";
 import { ServiceDirectory } from "@/components/admin/Directories";
+import { MisPanel } from "@/components/admin/MisPanel";
 
 export default async function SettingsPage() {
   const user = await getSessionUser();
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
         </p>
       </div>
       <SettingsForm schools={schools} />
+      {user.role === "HEADTEACHER" && <MisPanel />}
       {user.role === "LA_ADMIN" && <AmendPermissions />}
       {user.role === "LA_ADMIN" && <FrontDoorContact />}
       {user.role === "LA_ADMIN" && (
