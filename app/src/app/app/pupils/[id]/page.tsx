@@ -53,9 +53,10 @@ import { PrivacyPanel } from "@/components/pupils/PrivacyPanel";
 import { EarlyReviewPanel } from "@/components/pupils/EarlyReviewPanel";
 import { SafeguardingRecordsPanel } from "@/components/pupils/SafeguardingRecordsPanel";
 import { CommunicationsLog } from "@/components/pupils/CommunicationsLog";
-import { LIMITED_PROVIDER_ROLES } from "@/lib/authz";
+import { limitedView } from "@/lib/authz";
 import { ProviderNotes } from "@/components/pupils/ProviderNotes";
 import { AsAtPanel } from "@/components/pupils/AsAtPanel";
+import { FullRecordGrants } from "@/components/pupils/FullRecordGrants";
 import { providerProvisionIds } from "@/lib/timeline";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
@@ -110,7 +111,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
   await logRecordView(user, pupil.id, pupil.tenantId);
 
   // U9: a commissioned provider sees only the provision they deliver, the plan's outcomes and their own entries.
-  if (LIMITED_PROVIDER_ROLES.includes(user.role)) {
+  if (await limitedView(user, id)) {
     const scope = await providerProvisionIds(user.id, id);
     const live = await prisma.ehcpVersion.findFirst({ where: { pupilId: id, status: "CURRENT" }, orderBy: { versionNumber: "desc" } });
     const mine = live ? (await prisma.provisionItem.findMany({ where: { pupilId: id, planVersionId: live.id } })).filter((p) => scope.has(p.id)) : [];
@@ -121,7 +122,12 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
         <div>
           <Link href="/app" className="text-sm font-medium text-[var(--accent)]">← Back</Link>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{displayName(pupil)}</h1>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">You see the provision you deliver for this child and the outcomes it works towards. The rest of the record stays with the school.</p>
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">You see what you are involved in: the provision you deliver, the outcomes it works towards, your advice and your own entries. If you need the whole record, ask the school&apos;s SENCo.</p>
+          {mayRaise(user.role, "SAFEGUARDING_ROUTE") && (
+            <div className="mt-3">
+              <SafeguardingButton pupilId={id} />
+            </div>
+          )}
         </div>
         <Card className="space-y-2 p-4 text-sm">
           <h2 className="font-display text-lg font-semibold">Provision you deliver</h2>
@@ -151,6 +157,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
           canWithdrawAny={false}
           outcomes={outs.map((o) => ({ id: o.id, itemRef: o.itemRef }))}
         />
+        <AdvicePanel pupilId={id} />
         <ProviderNotes pupilId={id} />
       </div>
     );
@@ -434,6 +441,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       {user.role !== "PUPIL" && <EarlyReviewPanel pupilId={id} />}
       {!isParentPool(user.role) && <SafeguardingRecordsPanel pupilId={id} />}
       {((["SENCO", "HEADTEACHER", "DPO"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <AsAtPanel pupilId={id} />}
+      {["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId && <FullRecordGrants pupilId={id} />}
       {["HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL"].includes(user.role) && <ProviderNotes pupilId={id} />}
       {(isParentPool(user.role) || (["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CommunicationsLog pupilId={id} />}
       <QuestionnairesPanel pupilId={id} />

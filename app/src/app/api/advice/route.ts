@@ -22,7 +22,7 @@ import {
 /** An adviser with an account reaches the child through their advice link (U13), not a general pupil link. */
 async function pupilFor(user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>, pupilId: string) {
   try {
-    return await requirePupilAccess(user, pupilId, "full");
+    return await requirePupilAccess(user, pupilId, "read");
   } catch (e) {
     if (!(e instanceof AuthzError) || !(await activeLink(user.id, pupilId))) throw e;
     const pupil = await prisma.pupil.findUnique({ where: { id: pupilId } });

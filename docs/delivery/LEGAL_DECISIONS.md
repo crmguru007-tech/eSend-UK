@@ -66,7 +66,7 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 
 | # | Decision | Basis | Where |
 |---|---|---|---|
-| L38 | Only "other provider" accounts (commissioned services such as a private therapy company) get the narrow view: the provision they deliver, the plan's outcomes, their own entries and approved ratings. Health professionals, social workers and other professionals keep their current access. | UK GDPR Article 5(1)(c) (data minimisation) and Article 25 (data protection by default). Regulated health and care professionals usually need the wider picture; **Confirm** that this split is right. | U9 |
+| L38 | All outside professionals (commissioned providers, health professionals, social workers and other professionals) see only what they are involved in: the provision they deliver, the plan's outcomes, their advice and their own entries. The SENCo or head can give one person the whole record of one child, with a reason and an optional end date; a READ case link counts as the same decision. Decided with Hussain on 12 December 2026. | UK GDPR Article 5(1)(c) (data minimisation) and Article 25 (data protection by default); SEND Regulations 2014 regulation 17 (plan disclosure). | U9 |
 | L39 | Plan outcomes (Section E) are shown to a commissioned provider in full, because the provision is there to meet them. Other plan sections are not. | Article 5(1)(c); SEND Code of Practice 9.69 (provision linked to outcomes). | U9 |
 | L40 | A provider's private notes are seen only by the author until they share one, but they are still part of the child's record: they are included in subject access packs (for DPO redaction) and deleted with the record. | UK GDPR Article 15 (private working notes are still personal data); Article 5(1)(e). | U10 |
 | L41 | Anything recorded as an incident is restricted to the safeguarding lead (S4) by default, whoever records it. | KCSIE Part 2; DfE guidance on the use of reasonable force (incidents recorded and reported). | U10 |
@@ -81,6 +81,5 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 - **L27 gap**: whether to add a chair of governors (or trust safeguarding lead) role for allegations about the head.
 - **Sign-off of drafts**: privacy notices, records of processing, invitation letter, LADO and Virtual School wording, accessibility statement.
 - **Periods to confirm**: L5, L10, L12, L17, L23 and L34.
-- **L38**: whether health, social care and other professionals should also get the narrow provider view.
 - **S3**: the council legal sign-off workflow for changing timescales.
 - **Option A or B, hosting, email, scanner and SMS providers**, as before.

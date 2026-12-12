@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { heldFrom } from "@/lib/safeguarding-extra";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AuthzError, LIMITED_PROVIDER_ROLES, requirePupilAccess, withAuthz } from "@/lib/authz";
+import { AuthzError, limitedView, requirePupilAccess, withAuthz } from "@/lib/authz";
 import { classAccess } from "@/lib/sensitivity";
 import { viewerFor } from "@/lib/sensitivity-server";
 import { isParentPool } from "@/lib/rbac";
@@ -30,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if ((await heldFrom(user.id, pupil.id)).has(`attachment:${a.id}`)) throw new AuthzError("NOT_FOUND", 404);
     if (classAccess(await viewerFor(user), a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) !== "full") throw new AuthzError("NOT_FOUND", 404);
     if (isParentPool(user.role) && a.kind === "REVIEW_CONTRIBUTION" && a.uploadedById !== user.id) throw new AuthzError("NOT_FOUND", 404);
-    if (LIMITED_PROVIDER_ROLES.includes(user.role) && a.uploadedById !== user.id) throw new AuthzError("NOT_FOUND", 404);
+    if (a.uploadedById !== user.id && (await limitedView(user, pupil.id))) throw new AuthzError("NOT_FOUND", 404);
     if (!thirdPartyVisible(a, user)) throw new AuthzError("NOT_FOUND", 404);
     const bytes = await readStored(a.storageKey);
     if (sha256(bytes) !== a.checksum) throw new AuthzError("INTEGRITY_FAILURE", 500);

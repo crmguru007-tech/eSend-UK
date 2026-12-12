@@ -1596,3 +1596,18 @@ model ProviderNote {
 
   @@index([pupilId, authorId])
 }
+
+/// L38: a SENCo or head lets one outside professional see the whole record of one child, with a reason.
+model FullRecordGrant {
+  id          String    @id @default(cuid())
+  pupilId     String
+  tenantId    String
+  userId      String
+  grantedById String
+  reason      String
+  createdAt   DateTime  @default(now())
+  endsAt      DateTime?
+  endedAt     DateTime?
+
+  @@index([pupilId, userId])
+}

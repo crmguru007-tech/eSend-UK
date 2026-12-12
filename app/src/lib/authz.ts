@@ -21,8 +21,22 @@ import { canAmendPlan, canImportPlan, isParentPool } from "./rbac";
  */
 /** "full": read the whole record; a commissioned provider (U9) is limited to the provision they deliver. */
 export type AccessMode = "read" | "record" | "home" | "plan" | "full";
-/** U9: commissioned providers see only the provision they deliver, the outcomes and their own entries. */
-export const LIMITED_PROVIDER_ROLES: Role[] = ["OTHER_PROVIDER"];
+/**
+ * U9 and L38: outside professionals (commissioned providers, health, social care and others) see only what they
+ * are involved in: the provision they deliver, the outcomes, their advice and their own entries, unless the
+ * school's SENCo or head has granted them the whole record of that child.
+ */
+export const LIMITED_PROVIDER_ROLES: Role[] = ["OTHER_PROVIDER", "HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL"];
+
+/** True when this person sees the narrow view of this child. */
+export async function limitedView(user: Pick<SessionUser, "id" | "role">, pupilId: string, now = new Date()) {
+  if (!LIMITED_PROVIDER_ROLES.includes(user.role)) return false;
+  const grants = await prisma.fullRecordGrant.findMany({ where: { pupilId, userId: user.id, endedAt: null } });
+  if (grants.some((g) => !g.endsAt || g.endsAt > now)) return false;
+  // A READ case link (U13) is itself the school's decision to let this person read the record.
+  const links = await prisma.caseLink.findMany({ where: { pupilId, userId: user.id, endedAt: null, scope: "READ" } });
+  return !links.some((l) => l.startsAt <= now && (!l.endsAt || l.endsAt > now));
+}
 
 export const HOME_LEAD_ROLES: Role[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "DPO"];
 const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN"];
@@ -92,7 +106,7 @@ export async function requirePupilAccess(
 ): Promise<Pupil> {
   if (mode === "full") {
     const pupil = await requirePupilAccess(user, pupilId, "read");
-    if (LIMITED_PROVIDER_ROLES.includes(user.role)) throw forbidden("PROVIDER_LIMITED_VIEW");
+    if (await limitedView(user, pupil.id)) throw forbidden("PROVIDER_LIMITED_VIEW");
     return pupil;
   }
   if (!pupilId || typeof pupilId !== "string") throw notFound();

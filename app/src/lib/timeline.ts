@@ -1,5 +1,6 @@
 import { CONFIDENTIAL_FOOTER } from "./review-export";
 import { heldFrom } from "./safeguarding-extra";
+import { limitedView } from "./authz";
 import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
@@ -175,7 +176,7 @@ export async function buildTimeline(
   const held = await heldFrom(user.id, pupilId);
   // U9: a commissioned provider sees their own entries, sessions of the provision they deliver
   // (themselves or for a colleague they act for), and approved progress ratings. Nothing else.
-  const providerScope = user.role === "OTHER_PROVIDER" ? await providerProvisionIds(user.id, pupilId) : null;
+  const providerScope = (await limitedView(user, pupilId)) ? await providerProvisionIds(user.id, pupilId) : null;
   const filtered = items
     .filter((i) => !held.has(`${i.type}:${i.id}`))
     .filter((i) => !providerScope || i.authorId === user.id || (i.type === "delivery" && providerScope.has(i.provisionItemId ?? "")) || (i.type === "rating" && i.status === "APPROVED"))

@@ -231,3 +231,23 @@ describe("the record on a date (W10)", () => {
     expect((await asAt.GET(new Request("http://t/x?date=2026-04-01"), p("jamie"))).status).toBe(403);
   });
 });
+
+describe("health and social care see only what they are involved in (L38)", () => {
+  it("narrows a health professional until the SENCo grants the whole record", async () => {
+    const { requirePupilAccess: rpa } = await import("@/lib/authz");
+    const fr = await import("@/app/api/pupils/[id]/full-record/route");
+    const hp = mk("hpL", "HEALTH_PROFESSIONAL", "schoolA");
+    db.user.rows.push(hp);
+    db.pupilAssignment.rows.push({ id: "asHp", pupilId: "jamie", userId: "hpL", active: true });
+    await expect(rpa(hp, "jamie", "full")).rejects.toMatchObject({ code: "PROVIDER_LIMITED_VIEW" });
+    as(u.taA);
+    expect((await fr.POST(json({ action: "grant", userId: "hpL", reason: "x" }), p("jamie"))).status).toBe(403);
+    as(u.sencoA);
+    expect((await fr.POST(json({ action: "grant", userId: "hpL", reason: "" }), p("jamie"))).status).toBe(400);
+    expect((await fr.POST(json({ action: "grant", userId: "hpL", reason: "Leads the health plan" }), p("jamie"))).status).toBe(200);
+    await rpa(hp, "jamie", "full");
+    const list = await (await fr.GET(new Request("http://t"), p("jamie"))).json();
+    await fr.POST(json({ action: "end", grantId: list.people[0].grant.id }), p("jamie"));
+    await expect(rpa(hp, "jamie", "full")).rejects.toMatchObject({ code: "PROVIDER_LIMITED_VIEW" });
+  });
+});

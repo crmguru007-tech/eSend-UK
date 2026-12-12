@@ -142,6 +142,7 @@ async function purgePupil(pupilId: string) {
     n("recordHold", await tx.recordHold.deleteMany({ where: { pupilId } }));
     n("safeguardingShare", await tx.safeguardingShare.deleteMany({ where: { pupilId } }));
     n("providerNote", await tx.providerNote.deleteMany({ where: { pupilId } }));
+    n("fullRecordGrant", await tx.fullRecordGrant.deleteMany({ where: { pupilId } }));
     n("planAmendmentDraft", await tx.planAmendmentDraft.deleteMany({ where: { pupilId } }));
     n("sarRequest", await tx.sarRequest.deleteMany({ where: { pupilId } }));
     n("outcome", await tx.outcome.deleteMany({ where: { pupilId } }));

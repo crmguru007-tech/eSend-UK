@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "full");
+    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "read");
     const { mode } = await councilModeForPupil(pupil.id);
     const existing = await prisma.sendCase.findUnique({ where: { pupilId: pupil.id } });
     const all = await prisma.assessmentRequest.findMany({ where: { pupilId: pupil.id } });
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     }
     const r = await prisma.assessmentRequest.findUnique({ where: { id: String(b.id || "") } });
     if (!r) throw new AuthzError("NOT_FOUND", 404);
-    const pupil = await requirePupilAccess(user, r.pupilId, "full");
+    const pupil = await requirePupilAccess(user, r.pupilId, "read");
     if (!(await canSee(user, pupil, r))) throw new AuthzError("NOT_FOUND", 404);
     switch (b.action) {
       case "save":
