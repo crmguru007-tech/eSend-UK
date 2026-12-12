@@ -73,6 +73,8 @@ async function sarExtras(pupilId: string) {
     advice,
     pupilViews: voices,
     accessLog: views.map((v) => ({ at: v.createdAt, role: v.actorRole })),
+    // U10: private provider notes are still personal data about the child; the DPO redacts as needed.
+    providerNotes: await prisma.providerNote.findMany({ where: { pupilId } }),
   };
 }
 

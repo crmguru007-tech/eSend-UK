@@ -1582,3 +1582,17 @@ model Delegation {
 
   @@index([toUserId])
 }
+
+/// U10: a provider's own working notes. Only the author sees them until they share one item.
+model ProviderNote {
+  id                  String    @id @default(cuid())
+  pupilId             String
+  tenantId            String
+  authorId            String
+  body                String
+  createdAt           DateTime  @default(now())
+  sharedAt            DateTime?
+  sharedObservationId String?
+
+  @@index([pupilId, authorId])
+}

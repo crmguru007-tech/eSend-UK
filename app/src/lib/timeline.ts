@@ -173,8 +173,12 @@ export async function buildTimeline(
   const mh = items.some((i) => i.sensitivity === "S2_MH") ? await mhDetailConsent(pupilId) : false;
   // R3: records a safeguarding lead has held from this person are simply not there.
   const held = await heldFrom(user.id, pupilId);
+  // U9: a commissioned provider sees their own entries, sessions of the provision they deliver
+  // (themselves or for a colleague they act for), and approved progress ratings. Nothing else.
+  const providerScope = user.role === "OTHER_PROVIDER" ? await providerProvisionIds(user.id, pupilId) : null;
   const filtered = items
     .filter((i) => !held.has(`${i.type}:${i.id}`))
+    .filter((i) => !providerScope || i.authorId === user.id || (i.type === "delivery" && providerScope.has(i.provisionItemId ?? "")) || (i.type === "rating" && i.status === "APPROVED"))
     .filter((i) => (!f.from || i.at >= f.from) && (!f.to || i.at <= f.to))
     .filter((i) => !f.provisionItemId || i.provisionItemId === f.provisionItemId)
     .filter((i) => !f.outcomeId || i.outcomeId === f.outcomeId)
@@ -206,6 +210,14 @@ export async function buildTimeline(
     const forWhom = i.onBehalfOfId ? byId.get(i.onBehalfOfId)?.name : undefined;
     return { ...i, authorName: a?.name ? (forWhom ? `${a.name} for ${forWhom}` : a.name) : null, authorRole: i.authorRole ?? a?.role ?? null };
   });
+}
+
+/** U9: provision on this child's plan that `userId` delivers, or delivers for a colleague (U11 delegation, C8 cover). */
+export async function providerProvisionIds(userId: string, pupilId: string, now = new Date()) {
+  const delegations = (await prisma.delegation.findMany({ where: { toUserId: userId, endedAt: null } })).filter((d) => d.startsAt <= now && d.endsAt > now).map((d) => d.fromUserId);
+  const covers = (await prisma.coverArrangement.findMany({ where: { coverUserId: userId, endedAt: null } })).filter((c) => c.startsAt <= now && c.endsAt >= now).map((c) => c.absentUserId);
+  const items = await prisma.provisionItem.findMany({ where: { pupilId, assigneeUserId: { in: [userId, ...delegations, ...covers] } } });
+  return new Set(items.map((i) => i.id));
 }
 
 /** CSV with spreadsheet formula injection neutralised. */

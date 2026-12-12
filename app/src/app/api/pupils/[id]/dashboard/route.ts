@@ -11,7 +11,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await ctx.params;
   try {
-    await requirePupilAccess(user, id, "read");
+    await requirePupilAccess(user, id, "full");
   } catch (e) {
     return authzErrorResponse(e);
   }

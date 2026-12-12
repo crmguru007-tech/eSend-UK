@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "read");
+    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "full");
     const home = user.organisationId === pupil.tenantId;
     const staff = home && [...LEADS, ...CONTRIBUTORS, "SCHOOL_ADMIN"].includes(user.role);
     if (!staff && !isParentPool(user.role)) return NextResponse.json({ cycles: [], canWrite: false, canContribute: false });
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     if (b.action === "contribute") {
       const c = await prisma.graduatedCycle.findUnique({ where: { id: String(b.id || "") } });
       if (!c) throw new AuthzError("NOT_FOUND", 404);
-      const pupil = await requirePupilAccess(user, c.pupilId, "read");
+      const pupil = await requirePupilAccess(user, c.pupilId, "full");
       if (user.organisationId !== pupil.tenantId || ![...CONTRIBUTORS, ...LEADS].includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
       const t = cleanText(b.text, 2000);
       if (!t) throw new AuthzError("TEXT_REQUIRED", 400);

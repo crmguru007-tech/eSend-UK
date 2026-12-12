@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const v = await viewerFor(user);
     return NextResponse.json({ ...addressFor(v, pupil), canEdit: mayEditAddress(v, pupil), canRestrict: mayRestrictAddress(v, pupil) });
   });
@@ -27,7 +27,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const v = await viewerFor(user);
     if (!mayEditAddress(v, pupil)) throw new AuthzError("FORBIDDEN", 403);
     const b = await req.json().catch(() => ({}));

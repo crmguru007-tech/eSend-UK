@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { heldFrom } from "@/lib/safeguarding-extra";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { AuthzError, requireFamilyWrite, requirePupilAccess, withAuthz } from "@/lib/authz";
+import { AuthzError, requireFamilyWrite, LIMITED_PROVIDER_ROLES, requirePupilAccess, withAuthz } from "@/lib/authz";
 import { chooseSensitivity, classAccess, defaultSensitivity } from "@/lib/sensitivity";
 import { viewerFor } from "@/lib/sensitivity-server";
 import { isParentPool } from "@/lib/rbac";
@@ -57,7 +57,8 @@ export async function GET(req: Request) {
     const held = await heldFrom(user.id, pupil.id);
     const rows = (await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } })).filter((a) => !held.has(`attachment:${a.id}`));
     // Families see media and their own review uploads only.
-    const family = isParentPool(user.role) && kind === "REVIEW_CONTRIBUTION" ? rows.filter((r) => r.uploadedById === user.id) : rows;
+    // U9: a commissioned provider sees only the files they uploaded.
+    const family = (isParentPool(user.role) && kind === "REVIEW_CONTRIBUTION") || LIMITED_PROVIDER_ROLES.includes(user.role) ? rows.filter((r) => r.uploadedById === user.id) : rows;
     // Q1: files have no summary, so only people with full access to their class see them.
     const viewer = await viewerFor(user);
     const visible = family.filter((a) => classAccess(viewer, a.sensitivity, { pupilTenantId: pupil.tenantId, authorId: a.uploadedById }) === "full" && thirdPartyVisible(a, user));

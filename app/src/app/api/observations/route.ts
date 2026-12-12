@@ -19,7 +19,8 @@ export async function POST(req: Request) {
     // Q1: the author's default class, or a narrower one they chose. Never wider.
     let sensitivity;
     try {
-      sensitivity = chooseSensitivity(body.sensitivity, defaultSensitivity(user.role, "observation"));
+      // U10: an incident is restricted (S4, the safeguarding lead) by default, whoever records it.
+      sensitivity = body.incident === true ? "S4" : chooseSensitivity(body.sensitivity, defaultSensitivity(user.role, "observation"));
     } catch (e) {
       return NextResponse.json({ error: (e as { code?: string }).code ?? "INVALID_SENSITIVITY" }, { status: 400 });
     }

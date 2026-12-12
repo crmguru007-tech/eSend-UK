@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const consents = await Promise.all(
       Object.entries(CONSENT_PURPOSES).map(async ([purpose, label]) => {
         const c = await currentConsent(pupil.id, purpose);
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return withAuthz(async () => {
     const b = await req.json().catch(() => ({}));
     if (!CONSENT_PURPOSES[b.purpose] || typeof b.granted !== "boolean") throw new AuthzError("INVALID_CONSENT", 400);
-    const pupil = await requirePupilAccess(user, id, isParentPool(user.role) ? "read" : "home");
+    const pupil = await requirePupilAccess(user, id, isParentPool(user.role) ? "full" : "home");
     if (isParentPool(user.role)) await requireFamilyWrite(user, pupil.id);
     else if (!RECORDERS.includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
     const method = b.method === "PAPER" ? "PAPER" : "ONLINE";

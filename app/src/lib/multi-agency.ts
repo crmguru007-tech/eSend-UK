@@ -155,3 +155,30 @@ export async function delegationsFor(user: SessionUser) {
     colleagues: colleagues.filter((c) => c.id !== user.id).map((c) => ({ id: c.id, name: c.name })),
   };
 }
+
+/* ---------------- U10: provider notes stay private ---------------- */
+
+export async function providerNotes(user: SessionUser, pupilId: string) {
+  return (await prisma.providerNote.findMany({ where: { pupilId, authorId: user.id } })).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+export async function addProviderNote(user: SessionUser, pupil: { id: string; tenantId: string }, body: string) {
+  if (!PROFESSIONAL_ROLES.includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
+  if (!body.trim()) throw new AuthzError("BODY_REQUIRED", 400);
+  return prisma.providerNote.create({ data: { pupilId: pupil.id, tenantId: pupil.tenantId, authorId: user.id, body: body.slice(0, 5000), createdAt: new Date() } });
+}
+
+/** Share one note with the school's SENCo: it becomes an observation (SENCo only, the author's usual class). */
+export async function shareProviderNote(user: SessionUser, id: string) {
+  const note = await prisma.providerNote.findUnique({ where: { id } });
+  if (!note || note.authorId !== user.id) throw new AuthzError("NOT_FOUND", 404);
+  if (note.sharedAt) throw new AuthzError("ALREADY_SHARED", 409);
+  const { defaultSensitivity } = await import("./sensitivity");
+  const sensitivity = defaultSensitivity(user.role, "observation");
+  const obs = await prisma.observation.create({
+    data: { pupilId: note.pupilId, tenantId: note.tenantId, authorId: user.id, authorRole: user.role, body: note.body, audience: "SENCO_ONLY", approvalStatus: "SUBMITTED", sensitivity, sensitiveReviewNeeded: sensitivity !== "S1" },
+  });
+  await prisma.providerNote.update({ where: { id }, data: { sharedAt: new Date(), sharedObservationId: obs.id } });
+  await writeAudit({ tenantId: note.tenantId, actorId: user.id, actorRole: user.role, action: "PROVIDER_NOTE_SHARED", entityType: "Observation", entityId: obs.id });
+  return obs;
+}

@@ -182,6 +182,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
   const [body, setBody] = useState("");
   const [audience, setAudience] = useState(canObserve ? "SENCO_ONLY" : "STAFF");
   const [sensitive, setSensitive] = useState(false);
+  const [incident, setIncident] = useState(false);
   const [cls, setCls] = useState("");
   const [summary, setSummary] = useState("");
   const [busy, setBusy] = useState(false);
@@ -193,7 +194,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
     const res = await fetch(kind === "observation" ? "/api/observations" : "/api/comments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pupilId, body, audience: isFamily ? undefined : audience, sensitive, ...(kind === "observation" && cls ? { sensitivity: cls, summary } : {}) }),
+      body: JSON.stringify({ pupilId, body, audience: isFamily ? undefined : audience, sensitive, ...(kind === "observation" && incident ? { incident: true, audience: "SENCO_ONLY" } : {}), ...(kind === "observation" && cls && !incident ? { sensitivity: cls, summary } : {}) }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -210,6 +211,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
     }
     setBody("");
     setSensitive(false);
+    setIncident(false);
     setCls("");
     setSummary("");
     setMsg(isFamily || kind === "observation" ? "Saved. It will be visible to others once the SENCo approves it." : "Saved.");
@@ -251,6 +253,11 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
         {kind === "observation" && (
           <label className="flex items-center gap-1">
             <input type="checkbox" checked={sensitive} onChange={(e) => setSensitive(e.target.checked)} /> Possibly sensitive
+          </label>
+        )}
+        {kind === "observation" && (
+          <label className="flex items-center gap-1" title="Incidents, such as physical intervention or injury, are restricted to the safeguarding lead.">
+            <input type="checkbox" checked={incident} onChange={(e) => setIncident(e.target.checked)} /> This is an incident
           </label>
         )}
         {kind === "observation" && (

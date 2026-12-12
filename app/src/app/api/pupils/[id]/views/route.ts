@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const all = await prisma.familyView.findMany({ where: { pupilId: pupil.id } });
     const lead = ["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId;
     const kind = user.role === "PUPIL" ? "YOUNG_PERSON" : user.role === "PARENT" ? "PARENT" : null;
@@ -33,7 +33,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   return withAuthz(async () => {
     if (!isParentPool(user.role)) throw new AuthzError("FORBIDDEN", 403);
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     await requireFamilyWrite(user, pupil.id);
     const kind = user.role === "PUPIL" ? "YOUNG_PERSON" : "PARENT";
     if (kind === "YOUNG_PERSON" && ageYears(pupil.dateOfBirth) < 16) throw new AuthzError("FORBIDDEN", 403);

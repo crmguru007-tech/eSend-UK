@@ -53,6 +53,9 @@ import { PrivacyPanel } from "@/components/pupils/PrivacyPanel";
 import { EarlyReviewPanel } from "@/components/pupils/EarlyReviewPanel";
 import { SafeguardingRecordsPanel } from "@/components/pupils/SafeguardingRecordsPanel";
 import { CommunicationsLog } from "@/components/pupils/CommunicationsLog";
+import { LIMITED_PROVIDER_ROLES } from "@/lib/authz";
+import { ProviderNotes } from "@/components/pupils/ProviderNotes";
+import { providerProvisionIds } from "@/lib/timeline";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
 import type { ExtractedPlan } from "@/lib/ehcp-extract";
@@ -104,6 +107,53 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
   }
   // Q6: every view is logged (at most once an hour per person) so the family can see who looked.
   await logRecordView(user, pupil.id, pupil.tenantId);
+
+  // U9: a commissioned provider sees only the provision they deliver, the plan's outcomes and their own entries.
+  if (LIMITED_PROVIDER_ROLES.includes(user.role)) {
+    const scope = await providerProvisionIds(user.id, id);
+    const live = await prisma.ehcpVersion.findFirst({ where: { pupilId: id, status: "CURRENT" }, orderBy: { versionNumber: "desc" } });
+    const mine = live ? (await prisma.provisionItem.findMany({ where: { pupilId: id, planVersionId: live.id } })).filter((p) => scope.has(p.id)) : [];
+    const outs = live ? await prisma.outcome.findMany({ where: { pupilId: id, planVersionId: live.id } }) : [];
+    const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    return (
+      <div className="rise-in mx-auto max-w-4xl space-y-6">
+        <div>
+          <Link href="/app" className="text-sm font-medium text-[var(--accent)]">← Back</Link>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{displayName(pupil)}</h1>
+          <p className="mt-1 text-sm text-[var(--ink-muted)]">You see the provision you deliver for this child and the outcomes it works towards. The rest of the record stays with the school.</p>
+        </div>
+        <Card className="space-y-2 p-4 text-sm">
+          <h2 className="font-display text-lg font-semibold">Provision you deliver</h2>
+          {mine.length === 0 && <p className="text-[var(--ink-muted)]">None is assigned to you yet.</p>}
+          {mine.map((p) => {
+            const sch = p.scheduleJson as { daysOfWeek?: number[]; startHour?: number; startMinute?: number; durationMinutes?: number } | null;
+            return (
+              <p key={p.id}>
+                <strong>{p.itemRef}</strong> {p.wordingAsIssued}
+                {sch?.daysOfWeek?.length ? ` (${sch.daysOfWeek.map((d) => DAYS[d]).join(", ")}, ${String(sch.startHour ?? 0).padStart(2, "0")}:${String(sch.startMinute ?? 0).padStart(2, "0")}, ${sch.durationMinutes ?? "?"} minutes)` : ""}
+              </p>
+            );
+          })}
+        </Card>
+        <Card className="space-y-2 p-4 text-sm">
+          <h2 className="font-display text-lg font-semibold">Outcomes in the plan</h2>
+          {outs.map((o) => (
+            <p key={o.id}><strong>{o.itemRef}</strong> {o.wording}</p>
+          ))}
+        </Card>
+        <EvidenceTimeline
+          pupilId={id}
+          provisions={mine.map((p) => ({ id: p.id, itemRef: p.itemRef }))}
+          canObserve
+          isFamily={false}
+          currentUserId={user.id}
+          canWithdrawAny={false}
+          outcomes={outs.map((o) => ({ id: o.id, itemRef: o.itemRef }))}
+        />
+        <ProviderNotes pupilId={id} />
+      </div>
+    );
+  }
 
   const plan = await prisma.ehcpVersion.findFirst({
     where: { pupilId: id },
@@ -382,6 +432,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       />
       {user.role !== "PUPIL" && <EarlyReviewPanel pupilId={id} />}
       {!isParentPool(user.role) && <SafeguardingRecordsPanel pupilId={id} />}
+      {["HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL"].includes(user.role) && <ProviderNotes pupilId={id} />}
       {(isParentPool(user.role) || (["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CommunicationsLog pupilId={id} />}
       <QuestionnairesPanel pupilId={id} />
       <RequestPanel pupilId={id} isFamily={family} isStaffLead={["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId} isLa={["LA_USER", "LA_ADMIN"].includes(user.role)} />

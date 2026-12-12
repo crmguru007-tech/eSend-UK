@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "read");
+    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "full");
     const all = await prisma.pupilVoice.findMany({ where: { pupilId: pupil.id } });
     const family = isParentPool(user.role);
     const visible = family ? all.filter((v) => v.recordedById === user.id || (v.approvalStatus === "APPROVED" && v.audience === "PARENT")) : all;

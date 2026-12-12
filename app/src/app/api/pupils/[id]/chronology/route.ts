@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const lead = ["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId;
     const la = user.role === "LA_USER" || user.role === "LA_ADMIN";
     if (!lead && !la && !isParentPool(user.role)) throw new AuthzError("FORBIDDEN", 403);
@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   return withAuthz(async () => {
     if (!WRITERS.includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     if ((user.role === "SENCO" || user.role === "HEADTEACHER") && user.organisationId !== pupil.tenantId) throw new AuthzError("FORBIDDEN", 403);
     const b = await req.json().catch(() => ({}));
     const date = new Date(String(b.date || ""));

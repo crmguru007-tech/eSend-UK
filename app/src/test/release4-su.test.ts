@@ -169,3 +169,43 @@ describe("outage list (W7)", () => {
     expect(contingencyCsv(rows)).toMatch(/OFFICIAL-SENSITIVE|Confidential|confidential/);
   });
 });
+
+describe("commissioned provider view (U9) and private notes (U10)", () => {
+  it("sees only their own provision's sessions, and none of the wider record", async () => {
+    const { requirePupilAccess: rpa } = await import("@/lib/authz");
+    const ot = mk("ot9", "OTHER_PROVIDER", "schoolA");
+    db.user.rows.push(ot);
+    db.pupilAssignment.rows.push({ id: "as9", pupilId: "jamie", userId: "ot9", active: true });
+    db.provisionItem.rows.push({ id: "provOther", pupilId: "jamie", tenantId: "schoolA", planVersionId: "planJamie", itemRef: "F-002", assigneeUserId: "taA" });
+    Object.assign(db.provisionItem.rows[0], { assigneeUserId: "ot9" });
+    db.deliveryRecord.rows.length = 0;
+    db.deliveryRecord.rows.push(
+      { id: "d1", pupilId: "jamie", tenantId: "schoolA", provisionItemId: "provJamie", authorId: "taA", authorRole: "TA", status: "DELIVERED", approvalStatus: "APPROVED", audience: "STAFF", occurredAt: new Date() },
+      { id: "d2", pupilId: "jamie", tenantId: "schoolA", provisionItemId: "provOther", authorId: "taA", authorRole: "TA", status: "DELIVERED", approvalStatus: "APPROVED", audience: "STAFF", occurredAt: new Date() }
+    );
+    await rpa(ot, "jamie", "read");
+    await expect(rpa(ot, "jamie", "full")).rejects.toMatchObject({ code: "PROVIDER_LIMITED_VIEW" });
+    const items = await buildTimeline(ot, "jamie", { types: ["delivery"] });
+    expect(items.map((i) => i.id)).toEqual(["d1"]);
+    // Other staff still see both.
+    expect((await buildTimeline(u.sencoA, "jamie", { types: ["delivery"] })).length).toBe(2);
+  });
+  it("keeps provider notes private until one is shared with the SENCo", async () => {
+    const hp = mk("hp9", "HEALTH_PROFESSIONAL", "schoolA");
+    db.user.rows.push(hp);
+    const note = await ma.addProviderNote(hp, { id: "jamie", tenantId: "schoolA" }, "Working hypothesis");
+    expect((await ma.providerNotes(u.sencoA, "jamie")).length).toBe(0);
+    await expect(ma.shareProviderNote(u.sencoA, note.id)).rejects.toMatchObject({ status: 404 });
+    const obs = await ma.shareProviderNote(hp, note.id);
+    expect(obs.audience).toBe("SENCO_ONLY");
+    await expect(ma.shareProviderNote(hp, note.id)).rejects.toMatchObject({ code: "ALREADY_SHARED" });
+  });
+  it("records an incident as restricted to the safeguarding lead", async () => {
+    const obsRoute = await import("@/app/api/observations/route");
+    db.pupilAssignment.rows.push({ id: "asTa2", pupilId: "jamie", userId: "taA", active: true });
+    as(u.taA);
+    const r = await obsRoute.POST(json({ pupilId: "jamie", body: "Restraint used", incident: true, audience: "SENCO_ONLY" }));
+    expect(r.status).toBe(200);
+    expect(db.observation.rows.at(-1)?.sensitivity).toBe("S4");
+  });
+});

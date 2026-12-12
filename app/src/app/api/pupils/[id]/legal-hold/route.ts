@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     return NextResponse.json(await holdsFor(user, pupil));
   });
 }
@@ -19,7 +19,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const b = await req.json().catch(() => ({}));
     if (b.action === "lift") return NextResponse.json({ hold: await liftHold(user, pupil, String(b.id || ""), b.reason) });
     return NextResponse.json({ hold: await placeHold(user, pupil, b) });

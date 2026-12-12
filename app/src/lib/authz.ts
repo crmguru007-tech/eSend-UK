@@ -19,7 +19,10 @@ import { canAmendPlan, canImportPlan, isParentPool } from "./rbac";
  *  - "plan":   may import/activate/amend the official EHCP (Layer 1): the LA that the home school
  *              belongs to, or the SENCo / school admin of the home school.
  */
-export type AccessMode = "read" | "record" | "home" | "plan";
+/** "full": read the whole record; a commissioned provider (U9) is limited to the provision they deliver. */
+export type AccessMode = "read" | "record" | "home" | "plan" | "full";
+/** U9: commissioned providers see only the provision they deliver, the outcomes and their own entries. */
+export const LIMITED_PROVIDER_ROLES: Role[] = ["OTHER_PROVIDER"];
 
 export const HOME_LEAD_ROLES: Role[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "DPO"];
 const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN"];
@@ -87,6 +90,11 @@ export async function requirePupilAccess(
   pupilId: string,
   mode: AccessMode = "read"
 ): Promise<Pupil> {
+  if (mode === "full") {
+    const pupil = await requirePupilAccess(user, pupilId, "read");
+    if (LIMITED_PROVIDER_ROLES.includes(user.role)) throw forbidden("PROVIDER_LIMITED_VIEW");
+    return pupil;
+  }
   if (!pupilId || typeof pupilId !== "string") throw notFound();
   if (user.role === "SYSTEM_ADMIN") {
     // Q12: supplier support only through a time-limited grant the school approved. Read only.

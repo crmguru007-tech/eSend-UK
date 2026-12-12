@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return withAuthz(async () => {
     const r = await prisma.assessmentRequest.findUnique({ where: { id: String(id) } });
     if (!r) throw new AuthzError("NOT_FOUND", 404);
-    const pupil = await requirePupilAccess(user, r.pupilId, "read");
+    const pupil = await requirePupilAccess(user, r.pupilId, "full");
     if (!(await canSee(user, pupil, r))) throw new AuthzError("NOT_FOUND", 404);
     // T3: finance only for the school's leaders and the LA.
     const includeFinance = (["SENCO", "HEADTEACHER", "SCHOOL_ADMIN"].includes(user.role) && user.organisationId === pupil.tenantId) || user.role === "LA_USER" || user.role === "LA_ADMIN";

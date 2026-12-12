@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const family = isParentPool(user.role);
     const lead = ["HEADTEACHER", "DPO", "SENCO"].includes(user.role) && user.organisationId === pupil.tenantId;
     const la = ["LA_USER", "LA_ADMIN"].includes(user.role);
@@ -38,7 +38,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   return withAuthz(async () => {
     const b = await req.json().catch(() => ({}));
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     if (b.action === "decide") {
       const r = await prisma.accessChangeRequest.findUnique({ where: { id: String(b.requestId || "") } });
       if (!r || r.pupilId !== pupil.id) throw new AuthzError("NOT_FOUND", 404);
