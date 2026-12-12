@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAllDrafts } from "@/lib/drafts";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ReauthPrompt } from "./ReauthPrompt";
 
@@ -52,6 +53,7 @@ export function SessionProvider({
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    clearAllDrafts();
     setUser(null);
     window.location.href = "/login";
   }, []);

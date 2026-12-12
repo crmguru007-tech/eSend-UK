@@ -149,6 +149,17 @@ async function main() {
   const outageDenied = await who.senco.get("/api/la/contingency");
   check("a school cannot download it", outageDenied.status === 403, String(outageDenied.status));
 
+  // W10, W14, U10.
+  const asAt = await who.senco.get(`/api/pupils/${jamie.id}/as-at?date=${day(0)}`);
+  check("SENCo sees the record as it stood on a date (W10)", ok2(asAt) && Array.isArray(asAt.json?.entries), `${asAt.status} ${asAt.text.slice(0, 100)}`);
+  const asAtTa = await who.ta.get(`/api/pupils/${jamie.id}/as-at?date=${day(0)}`);
+  check("a TA cannot", asAtTa.status === 403, String(asAtTa.status));
+  const help = await who.parent.get("/app/help");
+  check("help page shows the family guide (W14)", help.status === 200 && help.text.includes("See and update what you share"), String(help.status));
+  const inc = await who.ta.post("/api/observations", { pupilId: jamie.id, body: "Smoke: incident", incident: true, audience: "SENCO_ONLY" });
+  const incRow = inc.json?.observation?.id ? await db.observation.findUnique({ where: { id: inc.json.observation.id } }) : await db.observation.findFirst({ where: { body: "Smoke: incident" } });
+  check("an incident is restricted to the safeguarding lead (U10)", ok2(inc) && incRow?.sensitivity === "S4", `${inc.status} ${incRow?.sensitivity}`);
+
   // Q: the nightly job runs with the new steps.
   const cron = await fetch(`${BASE}/api/cron/sessions`, { method: "POST", headers: { Authorization: "Bearer smoke-cron-secret" } });
   check("nightly job runs", cron.ok, String(cron.status));

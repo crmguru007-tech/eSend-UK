@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraft } from "@/lib/drafts";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 
@@ -179,7 +180,10 @@ export function EvidenceTimeline({
 
 function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; canObserve: boolean; isFamily: boolean; onSaved: () => void }) {
   const [kind, setKind] = useState<"comment" | "observation">(canObserve ? "observation" : "comment");
-  const [body, setBody] = useState("");
+  // W6: the note survives a dropped connection or reload (this tab only).
+  const draft = useDraft(`note:${pupilId}`);
+  const body = draft.value;
+  const setBody = draft.setValue;
   const [audience, setAudience] = useState(canObserve ? "SENCO_ONLY" : "STAFF");
   const [sensitive, setSensitive] = useState(false);
   const [incident, setIncident] = useState(false);
@@ -209,7 +213,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
               : "Could not save. Check the note is not empty or too long."
       );
     }
-    setBody("");
+    draft.clear();
     setSensitive(false);
     setIncident(false);
     setCls("");
@@ -235,6 +239,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
         maxLength={5000}
         value={body}
         onChange={(e) => setBody(e.target.value)}
+        onBlur={draft.saveNow}
         placeholder={kind === "observation" ? "What did you observe? Stick to facts." : "Write a comment"}
       />
       <div className="flex flex-wrap items-center gap-3">

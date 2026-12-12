@@ -130,6 +130,7 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     label: "Alerts",
     match: (p) => p.startsWith("/app/alerts"),
   });
+  items.push({ href: "/app/help", label: "Help", match: (p) => p.startsWith("/app/help") });
 
   return items;
 }

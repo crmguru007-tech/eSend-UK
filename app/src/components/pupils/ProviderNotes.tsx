@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { useDraft } from "@/lib/drafts";
 
 type Note = { id: string; body: string; createdAt: string; sharedAt: string | null };
 
 /** U10: working notes only the author sees, until they share one with the SENCo. */
 export function ProviderNotes({ pupilId }: { pupilId: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
-  const [text, setText] = useState("");
+  const draft = useDraft(`provider-note:${pupilId}`);
+  const text = draft.value;
+  const setText = draft.setValue;
   const [msg, setMsg] = useState<string | null>(null);
   const load = useCallback(async () => {
     const r = await fetch(`/api/provider-notes?pupilId=${pupilId}`);
@@ -27,8 +30,8 @@ export function ProviderNotes({ pupilId }: { pupilId: string }) {
     <Card className="space-y-2 p-4 text-sm">
       <h2 className="font-display text-lg font-semibold">My private notes</h2>
       <p className="text-[var(--ink-muted)]">Only you see these. Share a note and it goes to the SENCo as an observation. They are still part of the child&apos;s record and can be asked for under a subject access request.</p>
-      <textarea className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="New note" />
-      <Button size="sm" disabled={!text.trim()} onClick={async () => { if (await post({ pupilId, body: text }, "Saved.")) setText(""); }}>
+      <textarea className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={draft.saveNow} aria-label="New note" />
+      <Button size="sm" disabled={!text.trim()} onClick={async () => { if (await post({ pupilId, body: text }, "Saved.")) draft.clear(); }}>
         Save note
       </Button>
       <ul className="space-y-1">

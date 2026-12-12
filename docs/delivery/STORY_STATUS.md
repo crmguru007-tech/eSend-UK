@@ -256,7 +256,7 @@ Covered by `src/test/release3.test.ts` (17 tests), `src/test/council-proposals.t
 
 ### Release 4: plan accountability, the statutory review process, data protection, safeguarding, clocks and notifications, area oversight
 
-Covered by `src/test/release4-n.test.ts` (14 tests), `release4-q.test.ts` (14), `release4-or.test.ts` (18) and `release4-su.test.ts` (11), and by `scripts/smoke-release4.mjs` (25 of 25 checks on a real Postgres 16 database). The release 1 (40), release 2 (33), release 3 (50) and full real-database (76) smokes still pass. 308 unit tests pass. Kept locally; not pushed. Every legal choice made along the way is in `LEGAL_DECISIONS.md`.
+Covered by `src/test/release4-n.test.ts` (14 tests), `release4-q.test.ts` (14), `release4-or.test.ts` (18) and `release4-su.test.ts` (15), and by `scripts/smoke-release4.mjs` (29 of 29 checks on a real Postgres 16 database). The release 1 (40), release 2 (33), release 3 (50) and full real-database (76) smokes still pass. 313 unit tests pass. Kept locally; not pushed. Every legal choice made along the way is in `LEGAL_DECISIONS.md`.
 
 | Story | Status | Notes |
 |---|---|---|
@@ -303,7 +303,11 @@ Covered by `src/test/release4-n.test.ts` (14 tests), `release4-q.test.ts` (14), 
 | S5 Why is this date due | Done | "Why this date?" beside review, appeal, phase transfer, invitation and subject access dates. |
 | S6 Quiet hours | Done | Routine emails wait; safeguarding, statutory notices and things you asked for never do. |
 | U5, U6 Designated officers | Done | The LA admin names the DMO/DCO and DSCO; they see their kind of advice and Section G or H provision in the area, reassign and sign off advice. |
-| U9, U10 Provider view and private notes | Not started | Larger change to what outside providers see; next. |
+| U9 Commissioned provider view | Done | "Other provider" accounts see only the provision they deliver (or deliver for a colleague), the plan's outcomes, their own entries and approved ratings; the rest of the record and its files are refused. |
+| U10 Private notes and incidents | Done | Provider notes only the author sees until shared with the SENCo one at a time; any incident is restricted to the safeguarding lead. |
+| W6 Autosave | Partial | Notes and provider notes are kept in the browser tab every 30 seconds, on leaving the box and when the connection drops; the request builder already autosaves. Other long forms next. |
+| W10 "As at" history | Partial | The plan in force, its provision and outcomes, and entries as they were on any date, with "changed since" flags. The indexed, paginated Tribunal bundle is not built. |
+| W14 In-product help | Partial | Short how-to guides for each role. Guided tours are not built. |
 | U11 Delegation | Done | Up to 90 days to a colleague with the same role in the same organisation; entries show both names. |
 | W3 Accessibility | Partial | Draft accessibility statement published; the WCAG 2.2 AA audit is outside the code. |
 | W7 Contingency | Partial | The council downloads every open statutory step with its due date. Read-only mode and backups belong to hosting (Q1). |

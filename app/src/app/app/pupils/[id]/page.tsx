@@ -55,6 +55,7 @@ import { SafeguardingRecordsPanel } from "@/components/pupils/SafeguardingRecord
 import { CommunicationsLog } from "@/components/pupils/CommunicationsLog";
 import { LIMITED_PROVIDER_ROLES } from "@/lib/authz";
 import { ProviderNotes } from "@/components/pupils/ProviderNotes";
+import { AsAtPanel } from "@/components/pupils/AsAtPanel";
 import { providerProvisionIds } from "@/lib/timeline";
 import { deliverySetupPrompts, scheduleDiffersFromPlan } from "@/lib/setup-prompts";
 import { CONCERN_LABELS, CONCERN_TYPES, mayRaise } from "@/lib/concerns";
@@ -432,6 +433,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       />
       {user.role !== "PUPIL" && <EarlyReviewPanel pupilId={id} />}
       {!isParentPool(user.role) && <SafeguardingRecordsPanel pupilId={id} />}
+      {((["SENCO", "HEADTEACHER", "DPO"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <AsAtPanel pupilId={id} />}
       {["HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL"].includes(user.role) && <ProviderNotes pupilId={id} />}
       {(isParentPool(user.role) || (["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <CommunicationsLog pupilId={id} />}
       <QuestionnairesPanel pupilId={id} />

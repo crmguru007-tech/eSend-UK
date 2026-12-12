@@ -209,3 +209,25 @@ describe("commissioned provider view (U9) and private notes (U10)", () => {
     expect(db.observation.rows.at(-1)?.sensitivity).toBe("S4");
   });
 });
+
+describe("the record on a date (W10)", () => {
+  it("shows the plan in force then and entries as they were, for leads only", async () => {
+    const asAt = await import("@/app/api/pupils/[id]/as-at/route");
+    Object.assign(db.ehcpVersion.rows[0], { status: "SUPERSEDED", versionNumber: 1, effectiveDate: new Date("2026-01-01"), createdAt: new Date("2026-01-01") });
+    db.ehcpVersion.rows.push({ id: "planJamie2", pupilId: "jamie", tenantId: "schoolA", status: "CURRENT", versionNumber: 2, effectiveDate: new Date("2026-09-01"), createdAt: new Date("2026-09-01") });
+    db.deliveryRecord.rows.length = 0;
+    db.report.rows.length = 0;
+    db.concern.rows.length = 0;
+    db.observation.rows.push({ id: "ob1", pupilId: "jamie", tenantId: "schoolA", authorId: "sencoA", authorRole: "SENCO", body: "Now", audience: "STAFF", approvalStatus: "APPROVED", sensitivity: "S1", createdAt: new Date("2026-03-01") });
+    db.recordHistory.rows.push({ id: "h1", observationId: "ob1", version: 1, snapshotJson: { body: "Then" }, editedById: "sencoA", editedAt: new Date("2026-05-01") });
+    as(u.sencoA);
+    const d = await (await asAt.GET(new Request("http://t/x?date=2026-04-01"), p("jamie"))).json();
+    expect(d.plan.versionNumber).toBe(1);
+    const e = d.entries.find((x: { id: string }) => x.id === "ob1");
+    expect(e.summary).toBe("Then");
+    expect(e.changedSince).toBe(true);
+    db.pupilAssignment.rows.push({ id: "asTa3", pupilId: "jamie", userId: "taA", active: true });
+    as(u.taA);
+    expect((await asAt.GET(new Request("http://t/x?date=2026-04-01"), p("jamie"))).status).toBe(403);
+  });
+});

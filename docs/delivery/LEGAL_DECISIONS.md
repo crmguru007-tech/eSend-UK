@@ -61,6 +61,18 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 | L36 | Language choice does not translate the screens; it tells the school to arrange a translated letter or an interpreter. | Equality Act 2010 s149 (public sector equality duty); SEND Code of Practice 1.21 and 9.25 on involving parents. | S2 |
 | L37 | A draft accessibility statement is published and linked from the sign-in page. | Public Sector Bodies (Websites and Mobile Applications) (No. 2) Accessibility Regulations 2018, regulation 8. | W3 |
 
+
+## Added on 12 December 2026
+
+| # | Decision | Basis | Where |
+|---|---|---|---|
+| L38 | Only "other provider" accounts (commissioned services such as a private therapy company) get the narrow view: the provision they deliver, the plan's outcomes, their own entries and approved ratings. Health professionals, social workers and other professionals keep their current access. | UK GDPR Article 5(1)(c) (data minimisation) and Article 25 (data protection by default). Regulated health and care professionals usually need the wider picture; **Confirm** that this split is right. | U9 |
+| L39 | Plan outcomes (Section E) are shown to a commissioned provider in full, because the provision is there to meet them. Other plan sections are not. | Article 5(1)(c); SEND Code of Practice 9.69 (provision linked to outcomes). | U9 |
+| L40 | A provider's private notes are seen only by the author until they share one, but they are still part of the child's record: they are included in subject access packs (for DPO redaction) and deleted with the record. | UK GDPR Article 15 (private working notes are still personal data); Article 5(1)(e). | U10 |
+| L41 | Anything recorded as an incident is restricted to the safeguarding lead (S4) by default, whoever records it. | KCSIE Part 2; DfE guidance on the use of reasonable force (incidents recorded and reported). | U10 |
+| L42 | Unsaved notes are kept in the browser tab's session storage only (gone when the tab closes, and cleared on sign-out), never in local storage. | Article 32: nothing about a child is left on a shared computer. | W6 |
+| L43 | "The record on a date" shows entries as they were on that date, flags anything changed or withdrawn since, and is logged. Leaders, the DPO and the council only; the council never sees delivery notes or observations through it. | Article 5(1)(d) (accuracy, with history kept); Tribunal Procedure (HESC) Rules 2008 rule 21 (the council's response and evidence). | W10 |
+
 ## Waiting for Hussain or the council
 
 - **N14 and Q4**: child logins (Q26) and whether a recorded ground must come before anyone new sees the plan (Q27).
@@ -69,5 +81,6 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 - **L27 gap**: whether to add a chair of governors (or trust safeguarding lead) role for allegations about the head.
 - **Sign-off of drafts**: privacy notices, records of processing, invitation letter, LADO and Virtual School wording, accessibility statement.
 - **Periods to confirm**: L5, L10, L12, L17, L23 and L34.
+- **L38**: whether health, social care and other professionals should also get the narrow provider view.
 - **S3**: the council legal sign-off workflow for changing timescales.
 - **Option A or B, hosting, email, scanner and SMS providers**, as before.
