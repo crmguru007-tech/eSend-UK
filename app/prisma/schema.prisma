@@ -1611,3 +1611,21 @@ model FullRecordGrant {
 
   @@index([pupilId, userId])
 }
+
+/// W1: single sign-on. One row per sign-in attempt (kind STATE: OIDC state, nonce and PKCE verifier) or per
+/// pending eSEND MFA step after the identity provider (kind MFA_TICKET). Looked up by hash, used once, 10 minutes.
+model SsoState {
+  id           String    @id @default(cuid())
+  kind         String
+  stateHash    String    @unique
+  providerId   String
+  nonce        String?
+  codeVerifier String?
+  next         String?
+  userId       String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([expiresAt])
+}

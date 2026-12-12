@@ -110,23 +110,8 @@ export async function login(
   if (user.suspendedAt) return { error: "ACCOUNT_SUSPENDED" };
 
   if (user.mfaEnabled) {
-    // MFA is set up only through the account's one-time invite or set-up link, never by whoever knows
-    // the password first (see consumePasswordSetToken).
-    if (needsMfaEnrolment(user)) return { error: "MFA_NOT_SET_UP" };
-    const secret = user.mfaSecret as string;
-    const code = (opts?.mfaCode || "").replace(/\s+/g, "");
-    if (!code) return { error: "MFA_REQUIRED" };
-    const step = verifyTotp(secret, code, { afterStep: user.mfaLastUsedStep });
-    if (step === null) {
-      await recordLoginFailure(user, opts?.ip, "mfa");
-      return { error: "MFA_INVALID" };
-    }
-    // Conditional write so two parallel requests cannot both spend the same code.
-    const claimed = await prisma.user.updateMany({
-      where: { id: user.id, OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }] },
-      data: { mfaLastUsedStep: step },
-    });
-    if (claimed.count !== 1) return { error: "MFA_INVALID" };
+    const mfa = await checkMfa(user, opts?.mfaCode, opts?.ip);
+    if (mfa) return { error: mfa };
   }
 
   if (user.failedLoginCount || user.lockedUntil) {
@@ -136,6 +121,38 @@ export async function login(
     });
   }
 
+  return startSession(user, { ip: opts?.ip, method: "password" });
+}
+
+/**
+ * Checks the eSEND authenticator code. Returns the error, or null when the code is right and has been spent.
+ * MFA is set up only through the account's one-time invite or set-up link, never by whoever knows the
+ * password first (see consumePasswordSetToken).
+ */
+export async function checkMfa(
+  user: User,
+  mfaCode: string | undefined,
+  ip?: string
+): Promise<"MFA_NOT_SET_UP" | "MFA_REQUIRED" | "MFA_INVALID" | null> {
+  if (needsMfaEnrolment(user)) return "MFA_NOT_SET_UP";
+  const secret = user.mfaSecret as string;
+  const code = (mfaCode || "").replace(/\s+/g, "");
+  if (!code) return "MFA_REQUIRED";
+  const step = verifyTotp(secret, code, { afterStep: user.mfaLastUsedStep });
+  if (step === null) {
+    await recordLoginFailure(user, ip, "mfa");
+    return "MFA_INVALID";
+  }
+  // Conditional write so two parallel requests cannot both spend the same code.
+  const claimed = await prisma.user.updateMany({
+    where: { id: user.id, OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }] },
+    data: { mfaLastUsedStep: step },
+  });
+  return claimed.count === 1 ? null : "MFA_INVALID";
+}
+
+/** Opens a session once the person has proved who they are, by password and MFA or by single sign-on (W1). */
+export async function startSession(user: User, opts: { ip?: string; method: string; provider?: string }) {
   const token = newSessionToken();
   const expiresAt = new Date(Date.now() + IDLE_MS);
   await prisma.session.create({
@@ -149,7 +166,8 @@ export async function login(
     action: "AUTH_LOGIN",
     entityType: "User",
     entityId: user.id,
-    ip: opts?.ip,
+    after: opts.method === "password" ? undefined : { method: opts.method, provider: opts.provider },
+    ip: opts.ip,
   });
   return { token, user: toSessionUser(user), expiresAt };
 }

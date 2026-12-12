@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { homeForRole } from "@/lib/nav";
 
@@ -19,6 +19,14 @@ const ERROR_TEXT: Record<string, string> = {
   ACCESS_REVOKED: "Access to this account has been revoked.",
   ACCESS_EXPIRED: "Access to this account has expired.",
   ACCOUNT_SUSPENDED: "This account was paused because it was not used for 90 days. Ask your school or council administrator to turn it back on.",
+  // W1: single sign-on.
+  SSO_NO_ACCOUNT:
+    "Your organisation account is not linked to an eSEND account. Ask your school or council administrator to invite you with that email address.",
+  SSO_TENANT_NOT_ALLOWED: "That organisation account cannot be used to sign in to eSEND.",
+  SSO_STATE_INVALID: "That sign-in took too long or was already used. Please start again.",
+  SSO_TOKEN_INVALID: "Your organisation's sign-in could not be checked. Please try again.",
+  SSO_PROVIDER_ERROR: "Your organisation's sign-in did not finish. Please try again.",
+  SSO_UNKNOWN_PROVIDER: "That sign-in option is not available.",
 };
 
 const DEMO_ACCOUNTS = [
@@ -45,6 +53,24 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
   const expired = params.get("reason") === "session_expired";
   const nextParam = params.get("next");
+  const [ssoTicket, setSsoTicket] = useState("");
+  const [providers, setProviders] = useState<{ id: string; label: string }[]>([]);
+
+  useEffect(() => {
+    // W1: the ticket arrives in the address fragment after the organisation's sign-in; take it out of the bar.
+    const m = window.location.hash.match(/ssoTicket=([A-Za-z0-9_-]+)/);
+    if (m) {
+      setSsoTicket(m[1]);
+      setNeedsMfa(true);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    const ssoError = params.get("ssoError");
+    if (ssoError) setError(ERROR_TEXT[ssoError] || "Sign-in did not finish. Please try again.");
+    fetch("/api/auth/sso/providers")
+      .then((r) => (r.ok ? r.json() : { providers: [] }))
+      .then((d) => setProviders(Array.isArray(d.providers) ? d.providers : []))
+      .catch(() => setProviders([]));
+  }, [params]);
 
   function pickAccount(acc: (typeof DEMO_ACCOUNTS)[number]) {
     setEmail(acc.email);
@@ -63,13 +89,19 @@ function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password, mfaCode: needsMfa ? mfaCode : undefined }),
+        body: JSON.stringify(
+          ssoTicket ? { ssoTicket, mfaCode } : { email, password, mfaCode: needsMfa ? mfaCode : undefined }
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
         if (data.error === "MFA_REQUIRED") {
           setNeedsMfa(true);
           return;
+        }
+        if (data.error === "SSO_STATE_INVALID") {
+          setSsoTicket("");
+          setNeedsMfa(false);
         }
         if (data.error === "INVALID_CREDENTIALS" || data.error === "MFA_NOT_SET_UP") setNeedsMfa(false);
         setMfaCode("");
@@ -135,6 +167,8 @@ function LoginForm() {
             </p>
           )}
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
+            {!ssoTicket && (
+            <>
             <div>
               <Label htmlFor="email">Email</Label>
               <Input id="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -149,6 +183,8 @@ function LoginForm() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+            </>
+            )}
             {needsMfa && (
               <div>
                 <Label htmlFor="mfa">Authenticator code</Label>
@@ -167,6 +203,23 @@ function LoginForm() {
               {busy ? "Signing in…" : "Continue"}
             </Button>
           </form>
+          {providers.length > 0 && !ssoTicket && (
+            <div className="mt-6 border-t border-[var(--line)] pt-4">
+              <p className="text-xs text-[var(--ink-muted)]">Or use your school or council account</p>
+              <ul className="mt-2 space-y-2">
+                {providers.map((p) => (
+                  <li key={p.id}>
+                    <a
+                      className="block w-full rounded-xl border border-[var(--line)] px-3 py-2.5 text-center text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-muted,#f4f4f5)]"
+                      href={`/api/auth/sso/${encodeURIComponent(p.id)}/start${nextParam && nextParam.startsWith("/app") ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
+                    >
+                      {p.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="mt-4 flex gap-3 text-xs text-[var(--ink-muted)]">
             <a className="underline" href="/privacy">How we use information</a>
             <a className="underline" href="/accessibility">Accessibility</a>
