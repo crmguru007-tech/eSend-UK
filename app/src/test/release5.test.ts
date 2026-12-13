@@ -133,3 +133,79 @@ describe("T13 evidence pack as one PDF", () => {
     if (process.env.PACK_OUT) writeFileSync(process.env.PACK_OUT, Buffer.from(await own.arrayBuffer()));
   });
 });
+
+describe("T14 secure email of the request pack", () => {
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  async function draft() {
+    currentUser = u.parentA;
+    const created = await requests.POST(new Request("http://t/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", pupilId: "jamie", route: "R1" }) }));
+    const newId = created.ok ? ((await created.json()).request.id as string) : "";
+    const r = db.assessmentRequest.rows.find((x) => x.id === newId)!;
+    r.laDirectoryId = "dir1";
+    return r.id as string;
+  }
+  const act = (body: unknown) => requests.POST(new Request("http://t/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const view = async () => (await (await requests.GET(new Request("http://t/api?pupilId=jamie"))).json()).requests[0];
+
+  beforeEach(() => {
+    sent.length = 0;
+    db.orgSetting.rows.push({ id: "mode1", organisationId: "la1", key: "COUNCIL_MODE", value: "OFF_PLATFORM" });
+    db.laDirectoryEntry.rows.push({ id: "dir1", name: "LA One SEND team", intakeChannel: "SECURE_EMAIL", intakeEmail: "send.requests@laone.gov.uk" });
+    delete process.env.MAIL_SECURE_PROVIDER;
+    process.env.MAIL_SECURE_HTTP_URL = "https://relay.test/send";
+    process.env.MAIL_SECURE_HTTP_TOKEN = "relay-token";
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      sent.push({ url, body: JSON.parse(String(init.body)) });
+      return Response.json({ messageId: "msg-123" });
+    }));
+  });
+
+  it("is not offered until a secure relay is configured, and only to a secure public-sector domain", async () => {
+    await draft();
+    expect((await view()).secureEmail).toMatchObject({ available: false, reason: "NOT_CONFIGURED" });
+    process.env.MAIL_SECURE_PROVIDER = "http";
+    expect((await view()).secureEmail).toMatchObject({ available: true, to: "send.requests@laone.gov.uk" });
+    db.laDirectoryEntry.rows[0].intakeEmail = "sendteam@gmail.com";
+    expect((await view()).secureEmail).toMatchObject({ available: false, reason: "DOMAIN_NOT_SECURE" });
+    vi.unstubAllGlobals();
+  });
+
+  it("sends one PDF to the published address, requires TLS, records the proof and starts the clock", async () => {
+    process.env.MAIL_SECURE_PROVIDER = "http";
+    const id = await draft();
+    expect((await act({ action: "sendSecure", id })).status).toBe(400);
+    const res = await act({ action: "sendSecure", id, confirm: true });
+    vi.unstubAllGlobals();
+    expect(res.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    const msg = sent[0].body as { to: string; requireTls: boolean; attachments: { filename: string; contentBase64: string }[] };
+    expect(sent[0].url).toBe("https://relay.test/send");
+    expect(msg.to).toBe("send.requests@laone.gov.uk");
+    expect(msg.requireTls).toBe(true);
+    expect(Buffer.from(msg.attachments[0].contentBase64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+    const r = db.assessmentRequest.rows.find((x) => x.id === id)!;
+    expect(r).toMatchObject({ status: "SUBMITTED", channel: "SECURE_EMAIL", reference: "msg-123" });
+    expect(String(r.deliveryNote)).toMatch(/SHA-256 [0-9a-f]{64}/);
+    expect(r.decisionDueBy).toBeTruthy();
+    expect(db.auditEvent.rows.some((a) => a.action === "SECURE_EMAIL_SENT")).toBe(true);
+  });
+
+  it("a relay failure leaves the request unsent and says so", async () => {
+    process.env.MAIL_SECURE_PROVIDER = "http";
+    const id = await draft();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 503 })));
+    const res = await act({ action: "sendSecure", id, confirm: true });
+    vi.unstubAllGlobals();
+    expect(res.status).toBe(502);
+    expect(db.assessmentRequest.rows.find((x) => x.id === id)!.status).toBe("DRAFT");
+    expect(db.auditEvent.rows.some((a) => a.action === "SECURE_EMAIL_FAILED")).toBe(true);
+  });
+
+  it("is refused when the council is on eSEND", async () => {
+    process.env.MAIL_SECURE_PROVIDER = "http";
+    db.orgSetting.rows.find((x) => x.id === "mode1")!.value = "NATIVE";
+    const id = await draft();
+    expect((await act({ action: "sendSecure", id, confirm: true })).status).toBe(409);
+    vi.unstubAllGlobals();
+  });
+});

@@ -31,6 +31,7 @@ type Req = {
   previousRequestId: string | null;
   referralOutcome: string | null;
   intake?: string | null;
+  secureEmail?: { available: boolean; to?: string; laName?: string; reason?: string } | null;
   requesterName?: string | null;
   letters: { id: string; kind: string; letterDate: string; attachmentId: string | null; note: string | null; reportedByRequester: boolean }[];
 };
@@ -360,6 +361,17 @@ function Submit({ r, mode, act }: { r: Req; mode: string; act: (b: Record<string
         <p>This sends the request pack (open it above to see exactly what is included) to {r.laName ?? "the council"} through eSEND. The council&apos;s 6 weeks start from today.</p>
       ) : (
         <p>{r.laName ?? "This council"} does not receive requests through eSEND. Send the request pack (Print or PDF, or Word, above) by the council&apos;s own route, then record it here so the dates can be tracked. Do not send it by ordinary unencrypted email.</p>
+      )}
+      {!native && r.secureEmail?.available && (
+        <div className="rounded-md bg-[var(--surface-2,#f5f5f4)] p-2">
+          <p>
+            eSEND can send it for you: one PDF of the request and all its evidence, by secure email to {r.laName ?? r.secureEmail.laName}&apos;s published address <strong>{r.secureEmail.to}</strong>. The date, the message reference and a fingerprint of the file are kept as proof.
+          </p>
+          <Button size="sm" disabled={!confirm} onClick={() => void act({ action: "sendSecure", id: r.id, confirm: true }, "Sent by secure email. The council's 6 weeks start from today.")}>
+            Send by secure email now
+          </Button>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">Or send it yourself and record it below.</p>
+        </div>
       )}
       {!native && (
         <>

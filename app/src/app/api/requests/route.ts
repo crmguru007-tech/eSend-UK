@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { secureRouteFor, sendRequestSecurely } from "@/lib/secure-mail";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requirePupilAccess, withAuthz } from "@/lib/authz";
@@ -61,6 +62,8 @@ export async function GET(req: Request) {
             // T10: a referrer sees only acknowledgement and considering or not proceeding.
             tracker: r.route === "R6" && r.requesterUserId === user.id && !isParentPool(user.role) ? referrerTracker(r) : tracker(r, sendCase?.status ?? "READINESS_DRAFT", new Date(), sendiassText(await directoryEntryFor(r))),
             letters: await lettersFor(r),
+            // T14: whether eSEND can send this one itself, and to which published address.
+            secureEmail: editable && r.status === "DRAFT" && r.route !== "R6" ? await secureRouteFor(r) : null,
             sections: sectionsOf(r),
             readiness: editable || r.requesterUserId === user.id ? await readinessFor(pupil, r) : null,
           };
@@ -83,6 +86,7 @@ export async function GET(req: Request) {
  *  create { pupilId, route, onBehalfOfUserId?, authorityText? }   T7, T9; 409 REQUEST_EXISTS links to the open one (T18)
  *  save { id, sections?, evidence?, familyInformed?, familyInformedAt?, familyView? }   autosave, T8, T11
  *  invite { id, userId }                                            INIT-07 co-authors
+ *  sendSecure { id, confirm: true }   T14: eSEND emails the one-PDF pack to the LA's published secure address
  *  submit { id, confirm: true, channel?, recipient?, sentAt?, reference?, deliveryNote? }   T14
  *  acknowledge { id, at?, reference? }                              T14, the LA's acknowledgement
  *  withdraw { id, reason? }
@@ -111,6 +115,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ request: await saveDraft(user, r, b) });
       case "invite":
         return NextResponse.json({ request: await inviteCoAuthor(user, pupil, r, String(b.userId || "")) });
+      case "sendSecure":
+        return NextResponse.json({ request: await sendRequestSecurely(user, pupil, r, b) });
       case "submit":
         return NextResponse.json({ request: await submitRequest(user, pupil, r, b) });
       case "acknowledge":
