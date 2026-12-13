@@ -47,8 +47,9 @@ export const CASE_STAGE: Record<CaseStatus, { stage: string; plain: string; who:
 
 /**
  * T7: the routes a request can take (brief table 6.1). R6 is a referral, never a request (T10). R8, a new
- * request after a refusal, keeps its underlying route and links to the earlier one (T20). R7 (paper requests
- * entered by an LA hub administrator) waits for LA screens (Option A).
+ * request after a refusal, keeps its underlying route and links to the earlier one (T20). R7, a request the
+ * council received on paper, is entered by council staff under its underlying route (intake PAPER), with the
+ * 6-week clock running from the date it arrived (recordPaperRequest).
  */
 export const REQUEST_ROUTES = ["R1", "R2", "R3", "R4", "R5", "R6", "R9"] as const;
 export type RequestRoute = (typeof REQUEST_ROUTES)[number];
@@ -120,6 +121,8 @@ export const FAMILY_VIEWS = ["AGREES", "DISAGREES", "NOT_ASKED"] as const;
 
 /** T14: how the request was sent. */
 export const CHANNELS = ["ESEND", "SECURE_EMAIL", "PORTAL", "POST", "HAND"] as const;
+/** R7: routes a paper request can be entered under (R6 referrals are not requests). */
+export const PAPER_ROUTES = ["R1", "R2", "R3", "R4", "R5", "R9"] as const;
 export const CHANNEL_LABELS: Record<(typeof CHANNELS)[number], string> = {
   ESEND: "Through eSEND",
   SECURE_EMAIL: "Secure email",

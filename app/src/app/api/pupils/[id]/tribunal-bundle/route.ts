@@ -36,6 +36,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const meta = {
       filename: out.filename,
       totalPages: out.totalPages,
+      pdfa: out.pdfa,
       parts: out.parts,
       documents: out.docs.map((d) => ({ key: d.key, part: d.part, title: d.title, author: d.author, docType: d.docType, date: d.date, firstPage: d.firstPage, pages: d.pages, uploaded: d.source.kind === "file" })),
       leftOutByYou: docs.filter((d) => exclude.has(d.key)).map((d) => ({ key: d.key, title: d.title })),

@@ -43,7 +43,7 @@ export async function GET(req: Request) {
     for (const r of all) if (await canSee(user, pupil, r, mode)) visible.push(r);
     const routes = routesFor(user, pupil);
     const directory = routes.length ? await prisma.laDirectoryEntry.findMany({}) : [];
-    if (!visible.length && !routes.length) return NextResponse.json({ case: null, requests: [], routes: [], mode });
+    if (!visible.length && !routes.length) return NextResponse.json({ case: existing ? { status: existing.status } : null, requests: [], routes: [], mode });
     const sendCase = existing ?? (routes.length ? await caseFor(pupil) : null);
     const people = routes.length ? await linkedFamily(pupil.id) : [];
     const leads = routes.length ? await prisma.user.findMany({ where: { organisationId: pupil.tenantId, role: { in: ["SENCO", "HEADTEACHER"] }, accessRevokedAt: null } }) : [];

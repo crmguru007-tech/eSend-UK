@@ -1180,6 +1180,11 @@ model AssessmentRequest {
   referralOutcome        String?
   /// T12: the LA directory entry the requester confirmed
   laDirectoryId          String?
+  /// T7 (R7): PAPER when the council received the request on paper and entered it; the requester is then
+  /// named here (they may have no account) and the scan is kept as paperAttachmentId.
+  intake                 String?
+  requesterName          String?
+  paperAttachmentId      String?
   /// DRAFT | SUBMITTED | DECIDED | WITHDRAWN (DECIDED once a refusal or decision letter closes it)
   decidedAt              DateTime?
   withdrawnAt            DateTime?

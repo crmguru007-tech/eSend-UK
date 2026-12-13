@@ -30,6 +30,8 @@ type Req = {
   laDirectoryId: string | null;
   previousRequestId: string | null;
   referralOutcome: string | null;
+  intake?: string | null;
+  requesterName?: string | null;
   letters: { id: string; kind: string; letterDate: string; attachmentId: string | null; note: string | null; reportedByRequester: boolean }[];
 };
 type Person = { id: string; name: string; role: string };
@@ -69,7 +71,7 @@ export function RequestPanel({ pupilId, isFamily, isStaffLead, isLa = false }: {
     return r.ok;
   }
 
-  if (!d || (!d.requests.length && !d.routes.length)) return null;
+  if (!d || (!d.requests.length && !d.routes.length && !isLa)) return null;
   const open = d.requests.find((r) => r.status !== "WITHDRAWN");
   return (
     <section className="space-y-3">
@@ -79,6 +81,7 @@ export function RequestPanel({ pupilId, isFamily, isStaffLead, isLa = false }: {
         <RequestCard key={r.id} r={r} d={d} act={act} canRecordLetters={d.mode === "NATIVE" ? isLa : !isLa && (r.mine || r.editable || isFamily || isStaffLead)} onLetter={(m) => { setMsg(m); void load(); }} />
       ))}
       {!open && d.routes.length > 0 && d.case?.status !== "FINAL_ISSUED" && <StartRequest d={d} staff={!isFamily} act={(b) => act({ action: "create", pupilId, ...b }, "Draft started. It saves as you type.")} />}
+      {isLa && !open && d.case?.status !== "FINAL_ISSUED" && <PaperRequest pupilId={pupilId} onDone={(m) => { setMsg(m); void load(); }} />}
       {(isFamily || isStaffLead) && d.routes.length > 0 && d.case?.status !== "FINAL_ISSUED" && (
         <>
           {isFamily && <ViewsForm pupilId={pupilId} />}
@@ -161,8 +164,9 @@ function RequestCard({ r, d, act, canRecordLetters, onLetter }: { r: Req; d: Dat
         </p>
         {r.submittedAt && (
           <p className="text-[var(--ink-muted)]">
-            Sent {day(r.submittedAt)} {r.channel ? `(${CHANNEL_LABELS[r.channel as keyof typeof CHANNEL_LABELS] ?? r.channel})` : ""} to {r.recipient}
-            {r.reference ? `, reference ${r.reference}` : ""}. {r.acknowledgedAt ? `Acknowledged ${day(r.acknowledgedAt)}.` : "No acknowledgement recorded yet."}
+            {r.intake === "PAPER" ? `Paper request from ${r.requesterName ?? "the requester"}, received ${day(r.submittedAt)} and entered by the council.` : null}
+            {r.intake === "PAPER" ? null : <>Sent {day(r.submittedAt)} {r.channel ? `(${CHANNEL_LABELS[r.channel as keyof typeof CHANNEL_LABELS] ?? r.channel})` : ""} to {r.recipient}
+            {r.reference ? `, reference ${r.reference}` : ""}.</>} {r.acknowledgedAt ? `Acknowledged ${day(r.acknowledgedAt)}.` : "No acknowledgement recorded yet."}
           </p>
         )}
       </div>
@@ -221,6 +225,7 @@ function RequestCard({ r, d, act, canRecordLetters, onLetter }: { r: Req; d: Dat
         <p className="flex flex-wrap gap-3 text-xs">
           <span>Request pack:</span>
           <a className="underline" href={`/api/requests/${r.id}/pack?format=html`} target="_blank" rel="noopener">Print or PDF</a>
+          <a className="underline" href={`/api/requests/${r.id}/pack?format=pdf`}>One PDF with all evidence</a>
           <a className="underline" href={`/api/requests/${r.id}/pack?format=docx`}>Word</a>
           <a className="underline" href={`/api/requests/${r.id}/pack?format=manifest`} target="_blank" rel="noopener">Manifest</a>
         </p>
@@ -555,6 +560,46 @@ function Letters({ r, canRecord, onDone }: { r: Req; canRecord: boolean; onDone:
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** T7 (R7): council staff enter a request that came on paper. The clock runs from the day it arrived. */
+function PaperRequest({ pupilId, onDone }: { pupilId: string; onDone: (m: string) => void }) {
+  const [show, setShow] = useState(false);
+  const [route, setRoute] = useState("R1");
+  const [requesterName, setRequesterName] = useState("");
+  const [receivedOn, setReceivedOn] = useState("");
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [err, setErr] = useState("");
+  if (!show) return <button className="text-sm underline" onClick={() => setShow(true)}>Record a request that came on paper</button>;
+  async function save() {
+    setErr("");
+    const fd = new FormData();
+    Object.entries({ pupilId, route, requesterName, receivedOn, note }).forEach(([k, v]) => fd.append(k, v));
+    if (file) fd.append("file", file);
+    const r = await fetch("/api/requests/paper", { method: "POST", body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return setErr(j.error === "PAPER_COPY_REQUIRED" ? "Attach the scan of the paper request." : j.error === "REQUEST_EXISTS" ? "There is already an open request for this child." : `Could not save (${j.error ?? r.status}).`);
+    setShow(false);
+    onDone("Paper request recorded. The 6-week decision date runs from the day it arrived.");
+  }
+  const field = "rounded-md border border-[var(--line)] px-2 py-1 text-sm";
+  return (
+    <div className="space-y-2 rounded-md border border-[var(--line)] p-3 text-sm">
+      <p className="font-medium">Request received on paper</p>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Who made the request" className={field} value={route} onChange={(e) => setRoute(e.target.value)}>
+          {(["R1", "R2", "R3", "R4", "R5", "R9"] as const).map((x) => <option key={x} value={x}>{ROUTE_INFO[x].label}</option>)}
+        </select>
+        <input aria-label="Requester's name" className={field} placeholder="Requester's name" value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />
+        <label className="flex items-center gap-1">Received on <input type="date" className={field} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} /></label>
+      </div>
+      <textarea aria-label="Summary" className={`${field} w-full`} rows={2} placeholder="Short summary (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input aria-label="Scan of the paper request" type="file" accept=".pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      {err && <p className="text-rose-800">{err}</p>}
+      <Button size="sm" disabled={!requesterName.trim() || !receivedOn || !file} onClick={() => void save()}>Record it</Button>
     </div>
   );
 }

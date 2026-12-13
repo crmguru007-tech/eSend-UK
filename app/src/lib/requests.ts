@@ -20,6 +20,7 @@ import {
   CHANNELS,
   CHANNEL_LABELS,
   FAMILY_VIEWS,
+  PAPER_ROUTES,
   REQUEST_ROUTES,
   ROUTE_INFO,
   VIEW_SECTIONS,
@@ -366,7 +367,7 @@ export async function packContent(pupil: Pupil, r: Req, opts: { includeFinance?:
   if (referral) {
     // A referral carries only what the referrer wrote; the LA holds the rest of the case.
     const manifest = { schema: "esend.referral/0.1", generatedAt: new Date().toISOString(), requestId: r.id, caseId: r.caseId, route, child: { name, dateOfBirth: pupil.dateOfBirth.toISOString().slice(0, 10), school: school?.name ?? null }, referrer: { name: requester?.name ?? null, role: requester?.role ?? null }, localAuthority: r.laName, sections: Object.keys(sections) };
-    return { blocks: blocks.filter((b) => !("p" in b && b.p.startsWith("Home address"))), manifest, title: `Referral to the local authority: ${name}` };
+    return { blocks: blocks.filter((b) => !("p" in b && b.p.startsWith("Home address"))), manifest, title: `Referral to the local authority: ${name}`, files: [] as typeof included };
   }
   if (isSchoolRoute(route)) {
     blocks.push({ h: 2, text: "The family's view of this request" });
@@ -450,7 +451,7 @@ export async function packContent(pupil: Pupil, r: Req, opts: { includeFinance?:
     financeIncluded: Boolean(opts.includeFinance),
     withheld: { restrictedSafeguardingFiles: withheld, restrictedAddress: Boolean(pupil.addressRestricted) },
   };
-  return { blocks, manifest, title: referral ? `Referral to the local authority: ${name}` : `Request for EHC needs assessment: ${name}` };
+  return { blocks, manifest, title: referral ? `Referral to the local authority: ${name}` : `Request for EHC needs assessment: ${name}`, files: included };
 }
 
 export const packHash = (html: string) => createHash("sha256").update(html).digest("hex");
@@ -539,6 +540,83 @@ export async function submitRequest(user: SessionUser, pupil: Pupil, r: Req, b: 
   }
   await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "REQUEST_SUBMITTED", entityType: "AssessmentRequest", entityId: r.id, after: { channel, sentAt, mode, recipient } });
   return updated;
+}
+
+/**
+ * T7 (R7): a request the council received on paper (or by an email it prints), entered by council staff.
+ * The 6-week clock runs from the day it arrived, not the day it was typed in (Children and Families Act 2014
+ * s36(2), SEND Regulations 2014 reg 5(1)). The scan is kept; the requester need not have an account.
+ */
+export async function recordPaperRequest(
+  user: SessionUser,
+  pupil: Pupil,
+  b: { route?: unknown; requesterName?: unknown; receivedOn?: unknown; note?: unknown; attachmentId: string; familyView?: unknown }
+) {
+  if (!LA.includes(user.role)) throw new RequestError("FORBIDDEN", 403);
+  const route = String(b.route ?? "") as (typeof PAPER_ROUTES)[number];
+  if (!(PAPER_ROUTES as readonly string[]).includes(route)) throw new RequestError("INVALID_ROUTE", 400);
+  const requesterName = cleanText(b.requesterName, 200);
+  if (!requesterName) throw new RequestError("REQUESTER_NAME_REQUIRED", 400);
+  const receivedOn = new Date(String(b.receivedOn ?? ""));
+  const now = new Date();
+  if (Number.isNaN(receivedOn.getTime()) || receivedOn > now) throw new RequestError("INVALID_DATE", 400);
+  const sendCase = await caseFor(pupil);
+  const open = (await prisma.assessmentRequest.findMany({ where: { pupilId: pupil.id, status: { in: OPEN } } })).find((x) => x.route !== "R6");
+  if (open) throw Object.assign(new RequestError("REQUEST_EXISTS", 409), { existingId: open.id });
+  if (sendCase.status === "FINAL_ISSUED") throw new RequestError("PLAN_IN_PLACE", 409);
+  let previousRequestId: string | null = null;
+  if (REFUSED.includes(sendCase.status as CaseStatus)) {
+    const earlier = (await prisma.assessmentRequest.findMany({ where: { pupilId: pupil.id, status: "DECIDED" } })).filter((x) => x.route !== "R6").sort((a, c) => (c.decidedAt?.getTime() ?? 0) - (a.decidedAt?.getTime() ?? 0))[0];
+    previousRequestId = earlier?.id ?? null;
+  }
+  const familyView = (FAMILY_VIEWS as readonly string[]).includes(String(b.familyView)) ? String(b.familyView) : null;
+  const la = user.organisationId ? await prisma.organisation.findUnique({ where: { id: user.organisationId } }) : null;
+  const note = cleanText(b.note, 2000);
+  const r = await prisma.assessmentRequest.create({
+    data: {
+      caseId: sendCase.id,
+      pupilId: pupil.id,
+      tenantId: pupil.tenantId,
+      route,
+      status: "SUBMITTED",
+      requesterUserId: user.id,
+      requesterName,
+      intake: "PAPER",
+      paperAttachmentId: b.attachmentId,
+      sectionsJson: note ? { paperSummary: note } : {},
+      coAuthorIdsJson: [],
+      familyView,
+      laId: la?.id ?? null,
+      laName: la?.name ?? null,
+      laMode: "NATIVE",
+      submittedAt: receivedOn,
+      submittedById: user.id,
+      channel: "PAPER",
+      recipient: la?.name ?? "the local authority",
+      // Logged by the council itself, so receipt is the acknowledgement on eSEND; the letter to the family is still sent (T16).
+      acknowledgedAt: receivedOn,
+      decisionDueBy: decisionDue(receivedOn),
+      previousRequestId,
+      createdAt: now,
+    },
+  });
+  await setCaseStatus(sendCase.id, "SUBMITTED", user.id, `Paper request received ${receivedOn.toISOString().slice(0, 10)} and entered by the council`);
+  await gatewayFor("NATIVE", la?.id ?? null).record({
+    kind: "REQUEST_RECEIVED",
+    pupilId: pupil.id,
+    schoolId: pupil.tenantId,
+    entityType: "AssessmentRequest",
+    entityId: r.id,
+    detail: { route, channel: "PAPER", requesterName, receivedOn, previousRequestId },
+    actor: user,
+    occurredAt: receivedOn,
+    source: "LA_SCREEN",
+  });
+  const family = await linkedFamily(pupil.id);
+  const leads = await prisma.user.findMany({ where: { organisationId: pupil.tenantId, role: { in: SCHOOL_LEADS }, accessRevokedAt: null } });
+  await notify([...family.map((f) => f.id), ...leads.map((l) => l.id)], "request", "The council has received a request for an EHC needs assessment", `/app/pupils/${pupil.id}`);
+  await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "REQUEST_PAPER_RECORDED", entityType: "AssessmentRequest", entityId: r.id, after: { route, receivedOn, attachmentId: b.attachmentId, previousRequestId } });
+  return r;
 }
 
 /** T14: the LA's acknowledgement, recorded by the requester (or school lead) when the LA is off eSEND. */

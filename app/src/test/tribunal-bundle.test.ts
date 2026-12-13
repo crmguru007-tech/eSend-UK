@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { inflateSync } from "zlib";
+import { spawnSync } from "child_process";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import type { SessionUser } from "@/lib/auth";
 import { createFakePrisma } from "./fake-prisma";
@@ -30,23 +30,12 @@ let u: ReturnType<typeof seedTwoSchools>;
 const p = { params: Promise.resolve({ id: "jamie" }) };
 const post = (body: unknown) => route.POST(new Request("http://t", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), p);
 
-/** The text drawn on the pages: inflate each content stream and decode pdf-lib's hex strings. */
-function pageText(bytes: Buffer) {
-  const raw = bytes.toString("latin1");
-  let out = "";
-  const re = /stream\r?\n/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw))) {
-    const start = m.index + m[0].length;
-    const end = raw.indexOf("endstream", start);
-    try {
-      const txt = inflateSync(bytes.subarray(start, end)).toString("latin1");
-      out += txt.replace(/<([0-9A-Fa-f]+)> Tj/g, (_, h: string) => Buffer.from(h, "hex").toString("latin1") + "\n");
-    } catch {
-      /* not a flate stream */
-    }
-  }
-  return out;
+/** The text on the pages, through poppler's pdftotext when it is installed (the fonts are embedded subsets). */
+function pageText(bytes: Buffer): string | null {
+  const f = join(store, `t-${Date.now()}.pdf`);
+  writeFileSync(f, bytes);
+  const r = spawnSync("pdftotext", ["-layout", f, "-"], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout : null;
 }
 
 async function pdfOf(pages: number) {
@@ -139,12 +128,28 @@ describe("W10 Tribunal bundle", () => {
     expect(doc.catalog.get(PDFName.of("OpenAction"))).toBeTruthy();
     expect(doc.isEncrypted).toBe(false);
     const text = pageText(bytes);
-    expect(text).toContain(`Page 1 of ${meta.totalPages}`);
-    expect(text).toContain("Index: SE123/26/00001, Jamie Smith");
-    expect(text).toContain("Part Two: EHC plan and appendices");
-    expect(text).toContain("E1. Jamie will read with his sister [REDACTED]");
-    expect(text).not.toContain("sister Ella");
-    expect(text).toContain("EP report page 3");
+    if (text !== null) {
+      expect(text).toContain(`Page 1 of ${meta.totalPages}`);
+      expect(text).toContain("Index: SE123/26/00001, Jamie Smith");
+      expect(text).toContain("Part Two: EHC plan and appendices");
+      expect(text).toMatch(/E1\. Jamie will read with his sister \[REDACTED\]/);
+      expect(text).not.toContain("sister Ella");
+      expect(text).toContain("EP report page 3");
+    }
+    // Fonts are embedded (no standard 14 fonts) and the PDF/A parts are there.
+    const raw = bytes.toString("latin1");
+    expect(raw).toContain("/FontFile2");
+    expect(raw).toContain("/GTS_PDFA1");
+    // The uploaded EP report is not itself PDF/A, so no PDF/A claim is made for the whole file.
+    expect(meta.pdfa).toBe(false);
+    expect(raw).not.toContain("pdfaid:part");
+    // Without uploaded PDFs every page is eSEND's own and the file says it is PDF/A-2b.
+    const own = await post({ appealNumber: "SE1", hearingDate: "2027-02-10", exclude: ["file:a1", "file:a5"] });
+    const ownBytes = Buffer.from(await own.arrayBuffer());
+    if (process.env.BUNDLE_OUT) writeFileSync(process.env.BUNDLE_OUT.replace(/\.pdf$/, "-own.pdf"), ownBytes);
+    const ownRaw = ownBytes.toString("latin1");
+    expect(ownRaw).toContain("<pdfaid:part>2</pdfaid:part>");
+    expect(ownRaw).not.toMatch(/\/BaseFont \/Helvetica/);
     const audit = db.auditEvent.rows.find((a) => a.action === "TRIBUNAL_BUNDLE_BUILT")!;
     expect(audit.afterJson).toMatchObject({ appealNumber: "SE123/26/00001", redactedNames: 1 });
   });
