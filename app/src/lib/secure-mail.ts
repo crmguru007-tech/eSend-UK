@@ -34,7 +34,8 @@ export type SecureAdapter = { name: string; send(m: SecureMessage): Promise<{ me
 export function secureAdapterFromEnv(env: NodeJS.ProcessEnv = process.env): SecureAdapter {
   if ((env.MAIL_SECURE_PROVIDER || "").toLowerCase() !== "http") return null;
   const url = env.MAIL_SECURE_HTTP_URL || "";
-  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url) && env.NODE_ENV !== "production";
+  // Plain http only to a stand-in relay on this machine, for tests (MAIL_SECURE_ALLOW_LOCAL=1).
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(url) && (env.NODE_ENV !== "production" || env.MAIL_SECURE_ALLOW_LOCAL === "1");
   if (!url.startsWith("https://") && !local) return null;
   return {
     name: "http",

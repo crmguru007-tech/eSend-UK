@@ -1,6 +1,6 @@
 # eSEND: story status and open questions
 
-Last updated: 11 December 2026 (release 4 pass). Release 4 stories are listed in their own section below. Covers all 85 stories in User Stories v3.0 (79 Must, 6 Should).
+Last updated: 13 December 2026 (release 5: finishing everything on our side). Release 4 and 5 stories are listed in their own sections below. What still needs the stakeholder is in `STAKEHOLDER_PENDING.md`. Covers all 85 stories in User Stories v3.0 (79 Must, 6 Should).
 
 **How to read this.** "Done" means it is built, wired into the app, and covered by automated tests against an in-memory database (169 tests). It has also been run against a real PostgreSQL 17 database in production mode: 73 of 73 smoke checks passed (see `REAL_DB_TEST.md`). It has not yet been run on the chosen hosting (Q1).
 
@@ -208,17 +208,17 @@ Covered by `src/test/release2.test.ts` (8 tests), `src/test/requests.test.ts` (9
 |---|---|---|
 | X1 One interface for every council event | Done | `src/lib/council`: native implementation runs today's amendment (J1 to J6), review decision (O8) and decision letter (I6) with no change in behaviour; every event is stored as a CouncilEvent and audited as COUNCIL_<KIND>. The connector implementation (Option B, X2 to X7) is held until a pilot LA is chosen: council actions are refused with COUNCIL_INTEGRATED. |
 | X5 Which option each LA uses | Done | Platform admin sets A (native), B (integrated) or C (off-platform) per LA on the System page. B and C turn off LA decide and amend screens and hide requests from LA users. Requests belong to the child's case, so moving an LA from C to A or B keeps them with their history. |
-| T1 One child, one case | Partial | One case per child with the brief's 16 statuses and a history; a child with a plan attaches as "plan issued". Case links for access (U13) wait on epic U. |
+| T1 One child, one case | Done | One case per child with the brief's 16 statuses and a history; a child with a plan attaches as "plan issued". Case links for access are built (U13, release 3) and count as a full-record grant (L38). |
 | T2 Graduated approach record | Done | Assess, plan, do, review cycles with needs, assessments, outcomes, support table, entry and exit data, views, review and next step. SENCo and head write; teachers and TAs add what they saw; families see reviewed cycles. |
 | T5 Views told once | Done | One entry per parent (APP-06) and the young person's own (APP-07), reused by every request pack. The child's views reuse All About Me. |
 | T6 Consent per purpose and service | Done | Request, LA SEND team, educational psychology, health and social care. Online by the family, or paper recorded by the school with the evidence seen. Withdrawal adds a record; nothing is deleted. |
-| T7 Request builder for each route | Partial | Routes R1, R2, R3 (with authority), R4, R5 and R9, each with its own questions and legal status. Drafts autosave every 15 seconds and on leaving a box; the requester can invite the parent or SENCo to co-write. R6 referral, R7 paper and R8 re-request are later. |
+| T7 Request builder for each route | Done (R7 in release 5) | Routes R1, R2, R3 (with authority), R4, R5 and R9, each with its own questions and legal status. Drafts autosave every 15 seconds and on leaving a box; the requester can invite the parent or SENCo to co-write. R6 and R8 were added in release 3 and R7 in release 5. |
 | T8 School request records the family's view | Done | Told or not, when, and agrees, disagrees or not asked. Disagreement is printed in the pack and flagged to the LA; it never blocks. |
 | T9 Submit on behalf | Done | The SENCo can start a parent or young person request on their behalf; they stay the rights-holder and are added as co-author. |
 | T11 Readiness check | Done | APP-17 items: found automatically where eSEND holds them (request, consent, authority, About Me, parent and young person views, reviewed cycles, files), ticked by the requester otherwise, with owner, due date and note. Advice only. The per-LA list waits on the directory (T12). |
-| T13 Request pack | Partial | Covering letter under section 36, the request, views, consent, graduated approach, the APP-17 cover sheet and an evidence index, as Word or print/PDF, plus a JSON manifest with a hash of the letter. Restricted safeguarding files and a restricted address are withheld. Not yet: the LA's own form (needs T12), one bookmarked PDF/A of all evidence, typed documents (T21). |
-| T14 Send and prove submission | Partial | An LA on eSEND receives it directly (receipt is the acknowledgement, 6-week date set, LA staff told). Otherwise the requester sends the pack by the LA's route and records channel, recipient, date and reference (tracking reference required for post) after confirming; the LA's acknowledgement is recorded later. eSEND does not yet send secure email itself. |
-| T15 Chase and next-step prompts | Done | Nightly: after 5 working days without an acknowledgement the requester is prompted with a pre-written message; after the 6-week date with no decision, the family and requester are told and pointed to SENDIASS. Bank holidays are not yet counted. |
+| T13 Request pack | Done (see release 5) | Covering letter under section 36, the request, views, consent, graduated approach, the APP-17 cover sheet and an evidence index, as Word or print/PDF, plus a JSON manifest with a hash of the letter. Restricted safeguarding files and a restricted address are withheld. The LA's own form, typed documents and one bookmarked PDF were added later (releases 3 and 5). |
+| T14 Send and prove submission | Done (see release 5) | An LA on eSEND receives it directly (receipt is the acknowledgement, 6-week date set, LA staff told). Otherwise the requester sends the pack by the LA's route and records channel, recipient, date and reference (tracking reference required for post) after confirming; the LA's acknowledgement is recorded later. eSEND can also send the pack itself by secure email (release 5). |
+| T15 Chase and next-step prompts | Done | Nightly: after 5 working days without an acknowledgement the requester is prompted with a pre-written message; after the 6-week date with no decision, the family and requester are told and pointed to SENDIASS. Bank holidays are counted (S4). |
 | T17 Family tracker | Done | Stage, plain-English meaning, who is doing what and the next due date, for the family, the school and the LA. |
 | T18 Duplicate detection | Done | One open request per child (a second links to the first). Other children in the same LA with the same name and date of birth, UPN or address are flagged to the school and LA, not the family. No NHS number field yet. |
 | T3, T4, T10, T12, T16, T19 to T22 | Done in release 3 | See below. |
@@ -234,7 +234,7 @@ Covered by `src/test/release3.test.ts` (17 tests), `src/test/council-proposals.t
 | T7 Request routes R6 and R8 | Done | R6: health, social care and other professionals bring a child to the LA's attention under section 24. It never starts the 6-week clock, moves an idle case to Referral only, and the referrer sees acknowledgement and considering or not proceeding only. R8: after a refusal, a new request links the earlier one and asks what is new first. R7 (paper) is later. |
 | T10 Professional referral | Done | As R6 above; the school is told and can still make its own request. |
 | T12 LA directory | Done (data to confirm) | Intake route, secure email, portal, postal address, own form, usually expected evidence, SENDIASS, local offer, postcode districts, who keeps it and when it was checked. Platform admin edits on the System page; a request suggests the LA from the child's postcode. Real entries need Q29. |
-| T13 Request pack | Partial | Now includes typed evidence with dates and authors, attainment, the costed map (school and LA), the earlier request for a re-request, the LA's own form note and the directory recipient. Still not: one bookmarked PDF/A. |
+| T13 Request pack | Done (see release 5) | Now includes typed evidence with dates and authors, attainment, the costed map (school and LA), the earlier request for a re-request, the LA's own form note and the directory recipient. One bookmarked PDF/A added in release 5. |
 | T16 LA letters | Done | Acknowledgement, considering, decisions to assess or not and to issue or not, and not proceeding with a referral. A file and the date on the letter (suggested from the file name, confirmed by the person). Off eSEND, the requester, family or school records them, labelled "reported by requester", and the case moves on; on eSEND, the LA records its own. |
 | T19 Rights switch and request consent | Done | Consent counts for the request only if given after the rights decision; the rights-holder is told to give their own. |
 | T21 Typed evidence | Done | Document type, author, date (flagged after 12 months), area of need and third-party flag. Third-party reports are seen by the uploader and the LA only until the LA reviews them. Readiness picks up typed documents. |
@@ -298,23 +298,38 @@ Covered by `src/test/release4-n.test.ts` (14 tests), `release4-q.test.ts` (14), 
 | R7 Sharing log | Done | Each decision to share or not, with whom, what, why and the lawful basis. |
 | R8 Safer recruitment | Done | The head confirms the checks per person; no DBS details stored. |
 | S2 Channel, language, log | Partial | Email or in-app only, language choice (flags translation needs), communications log per child. Text and post wait on providers. |
-| S3 Versioned rule sets | Partial | Every timescale has a source, version and in-force date, shown in a read-only register. The council legal sign-off workflow is not built. |
+| S3 Versioned rule sets | Done | Every timescale has a source, version and in-force date, shown in a register. A school's own timescales change only through a proposal with a reason, signed off by a council admin who did not propose it; the law's limits cannot be crossed (release 5). Who signs off is to confirm. |
 | S4 LA working days and term dates | Done | England and Wales bank holidays to 2028 built in; the council adds others, term holidays and closures; schools with their own term dates opt out. |
 | S5 Why is this date due | Done | "Why this date?" beside review, appeal, phase transfer, invitation and subject access dates. |
 | S6 Quiet hours | Done | Routine emails wait; safeguarding, statutory notices and things you asked for never do. |
 | U5, U6 Designated officers | Done | The LA admin names the DMO/DCO and DSCO; they see their kind of advice and Section G or H provision in the area, reassign and sign off advice. |
 | U9 Commissioned provider view | Done | All outside professionals (providers, health, social care, others) see only what they are involved in, unless the SENCo or head grants one person the whole record of one child with a reason (L38). "Other provider" accounts see only the provision they deliver (or deliver for a colleague), the plan's outcomes, their own entries and approved ratings; the rest of the record and its files are refused. |
 | U10 Private notes and incidents | Done | Provider notes only the author sees until shared with the SENCo one at a time; any incident is restricted to the safeguarding lead. |
-| W6 Autosave | Partial | Notes and provider notes are kept in the browser tab every 30 seconds, on leaving the box and when the connection drops; the request builder already autosaves. Other long forms next. |
+| W6 Autosave | Done | Every text box in the app keeps what is typed in the browser tab (never on the computer), puts it back after a reload or a dropped connection, and forgets it once saved (release 5). |
 | W10 "As at" history and Tribunal bundle | Done | The plan in force, its provision and outcomes, and entries as they were on any date, with "changed since" flags. The LA builds the SEND Tribunal bundle as one PDF to the 2025 Practice Direction (Schedule One parts, index with links, pages numbered straight through, bookmarks, date order, file name rule, page-limit warnings), can leave documents out and black out named people in the pages eSEND writes. Uploaded files go in as they are, so the preview asks the LA to check them. |
 | W1 Single sign-on | Done (against a test provider) | Sign in with the organisation's own Microsoft or Google account (OpenID Connect with PKCE). Only existing accounts at the organisations a provider is set up for; families never. eSEND's own code is still asked for unless the provider is trusted for MFA and did it. Leaver feed stops access at once. Real client ids and secrets plug in through SSO_PROVIDERS (see .env.example). |
 | W2 MIS link | Done (against test data) | Nightly and on demand, reads the roll and attendance by UPN; keeps year groups and attendance current, lists name, date of birth and SEN status differences, pupils not on the roll and SEN-register pupils not on eSEND. Never writes to the MIS or creates pupils. Review packs can take the MIS figure. A real feed plugs in through MIS_HTTP_BASE_URL and MIS_HTTP_TOKEN (an aggregator such as Wonde or Groupcall, or the council's own service, speaking the documented contract). |
-| W14 In-product help | Partial | Short how-to guides for each role. Guided tours are not built. |
+| W14 In-product help | Done | Short how-to guides for each role, and a first-use tour on the home page (release 5). |
 | U11 Delegation | Done | Up to 90 days to a colleague with the same role in the same organisation; entries show both names. |
 | W3 Accessibility | Partial | Draft accessibility statement published; the WCAG 2.2 AA audit is outside the code. |
 | W7 Contingency | Partial | The council downloads every open statutory step with its due date. Read-only mode and backups belong to hosting (Q1). |
 
+### Release 5: finishing everything on our side (13 December 2026)
+
+Covered by `src/test/release5.test.ts` (13 tests) and `scripts/smoke-release5.mjs` (19 of 19 checks on a real Postgres database, including a real browser for the tour and drafts). All earlier smokes still pass on the same build: release 1 (40), release 2 (33), release 3 (50), release 4 (29), full real-database (76), single sign-on (14), MIS link (10), Tribunal bundle (8). 353 unit tests pass. PDFs eSEND writes itself pass veraPDF as PDF/A-2b. Kept locally; not pushed.
+
+| Story | Status | Notes |
+|---|---|---|
+| T7 Route R7, paper requests | Done | Council staff enter a request that arrived on paper, under the route of whoever made it, with the scan attached. The 6-week clock runs from the day it arrived, not the day it was typed in. The family and school are told. |
+| T13 One bookmarked PDF | Done | The request and every evidence file as one PDF: index with links, pages numbered through, a bookmark per section and per document, fonts embedded. It is PDF/A-2b when every page allows (eSEND's own pages always do; an uploaded PDF that is not itself PDF/A is copied as received, and then the file does not claim PDF/A). |
+| T14 Send by secure email | Done (needs a relay) | eSEND emails the one-PDF pack to the council's published intake address (gov.uk or nhs.net only, never typed by hand) through a relay that must enforce TLS, keeps the relay's message reference and the file's fingerprint, and starts the clock. Off until a relay is connected. |
+| S3 Sign-off of timescale changes | Done | See S3 above. |
+| W6, W14 | Done | See above. |
+| W15 Offline app | Waiting | Needs the hosting decision. |
+
 ## Questions for the stakeholder or previous owner
+
+The current, plain-English list to send is `STAKEHOLDER_PENDING.md`. The numbered list below is the original record.
 
 These are the things I could not decide or build without someone else.
 

@@ -84,6 +84,17 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 | L48 | Only the local authority builds the Tribunal bundle, as the Practice Direction places that duty on it. Building one needs a recent sign-in and is logged with every document included. | First-tier Tribunal (HESC) Practice Direction on bundles in SEND (2025), para 20; Article 5(2) (accountability). | W10 |
 | L49 | The bundle leaves out restricted safeguarding material, documents about someone else that the LA has not reviewed, photos and files hidden after consent was withdrawn, and says what it left out. Named people can be blacked out in the pages eSEND writes; uploaded files cannot be redacted here, so the LA is told to check them. | Article 5(1)(c); Data Protection Act 2018 Schedule 2 Part 3 (third-party information); KCSIE Part 2. | W10 |
 
+## Added on 13 December 2026 (release 5)
+
+| # | Decision | Basis | Where |
+|---|---|---|---|
+| L50 | A request that arrives on paper starts the council's 6 weeks on the day it arrived, not the day it was typed into eSEND. The scan is kept with it. | Children and Families Act 2014 s36; SEND Regulations 2014 reg 5(1) ("within 6 weeks of receiving a request"). | T7 (R7) |
+| L51 | eSEND only emails a request pack (which holds special category data) to the council's published intake address on a gov.uk or nhs.net domain, through a relay that enforces TLS, and keeps the message reference and a fingerprint of the file. Ordinary alerts still carry only a link (L1). | UK GDPR Article 32; NCSC guidance on securing government email (TLS between public sector domains). | T14 |
+| L52 | A PDF only says it is PDF/A when every page in it really meets the standard. Uploaded files are never changed, so a pack that includes someone else's non-PDF/A file does not make the claim. | Article 5(1)(d) (accuracy); the file is evidence and is kept as received. | T13, W10 |
+| L53 | A school's timescales can be changed only with a written reason and the sign-off of a council admin who did not propose the change, and never beyond what the law allows (review advice at least 2 weeks before, the report within 2 weeks after, the council's decision within 4 weeks, reviews at least yearly). | SEND Regulations 2014 reg 20(1), (4), (7) and (10); Children and Families Act 2014 s44(1); Article 5(2) (accountability). | S3 |
+| L54 | Text typed into any box is kept only in that browser tab's session storage, for at most 12 hours, and cleared on sign-out, so nothing about a child stays on a shared computer. | Article 32. | W6 |
+| L55 | The first-use tour stores only "this person has seen the tour" in the browser; no information about children. | Article 5(1)(c). | W14 |
+
 ## Waiting for Hussain or the council
 
 - **N14 and Q4**: child logins (Q26) and whether a recorded ground must come before anyone new sees the plan (Q27).
@@ -92,6 +103,6 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 - **L27 gap**: whether to add a chair of governors (or trust safeguarding lead) role for allegations about the head.
 - **Sign-off of drafts**: privacy notices, records of processing, invitation letter, LADO and Virtual School wording, accessibility statement.
 - **Periods to confirm**: L5, L10, L12, L17, L23 and L34.
-- **S3**: the council legal sign-off workflow for changing timescales.
+- **S3**: built; confirm that a council admin is the right person to sign off timescale changes, or name a legal role.
 - **Option A or B, hosting, email, scanner and SMS providers**, as before.
 - **Live credentials**: each council's or school's Microsoft or Google app registration for single sign-on (W1), and which MIS feed to use (Wonde, Groupcall or the council's own) with its token (W2). Both are built and tested against stand-ins.
