@@ -209,3 +209,21 @@ describe("T14 secure email of the request pack", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("W6 drafts for every text box", async () => {
+  const k = await import("@/lib/draft-keeper");
+  it("keys by page, label and position; restores only recent drafts", () => {
+    expect(k.draftKey("/app/pupils/1", "Reason", 0)).toBe("esend-draft:auto:/app/pupils/1#Reason#0");
+    const now = Date.now();
+    expect(k.decodeDraft(k.encodeDraft("hello", now - 1000), now)).toBe("hello");
+    expect(k.decodeDraft(k.encodeDraft("old", now - k.DRAFT_MAX_AGE_MS - 1), now)).toBeNull();
+    expect(k.decodeDraft("not json", now)).toBeNull();
+    expect(k.decodeDraft(k.encodeDraft("", now), now)).toBeNull();
+  });
+  it("forgets when the app empties the box, keeps when the box goes away", () => {
+    expect(k.afterChange("typed", "", true)).toBe("forget");
+    expect(k.afterChange("typed", "typed", false)).toBe("keep");
+    expect(k.afterChange("typ", "typed", true)).toBe("save");
+    expect(k.afterChange("", "", true)).toBe("keep");
+  });
+});

@@ -234,7 +234,7 @@ function AddNote({ pupilId, canObserve, isFamily, onSaved }: { pupilId: string; 
           <input type="radio" checked={kind === "comment"} onChange={() => setKind("comment")} /> {isFamily ? "Message to school" : "Comment"}
         </label>
       </div>
-      <textarea
+      <textarea data-no-draft
         className={`${field} min-h-20 w-full`}
         maxLength={5000}
         value={body}

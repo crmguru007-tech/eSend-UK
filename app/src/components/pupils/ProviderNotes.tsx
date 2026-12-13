@@ -30,7 +30,7 @@ export function ProviderNotes({ pupilId }: { pupilId: string }) {
     <Card className="space-y-2 p-4 text-sm">
       <h2 className="font-display text-lg font-semibold">My private notes</h2>
       <p className="text-[var(--ink-muted)]">Only you see these. Share a note and it goes to the SENCo as an observation. They are still part of the child&apos;s record and can be asked for under a subject access request.</p>
-      <textarea className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={draft.saveNow} aria-label="New note" />
+      <textarea data-no-draft className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={draft.saveNow} aria-label="New note" />
       <Button size="sm" disabled={!text.trim()} onClick={async () => { if (await post({ pupilId, body: text }, "Saved.")) draft.clear(); }}>
         Save note
       </Button>
