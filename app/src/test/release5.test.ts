@@ -242,3 +242,15 @@ describe("S3 timescale sign-off", () => {
     expect(db.settingChange.rows[0].status).toBe("WITHDRAWN");
   });
 });
+
+describe("W14 first-use tour", async () => {
+  const { tourFor, guidesFor } = await import("@/lib/help-guides");
+  it("walks each role through its own main guide, then safeguarding and where help lives", () => {
+    const ta = tourFor("TA", false);
+    expect(ta[1].title).toMatch(/^Record a session: step 1 of/);
+    expect(ta.at(-2)!.title).toBe("If you are worried about a child");
+    expect(tourFor("PARENT", true)[1].title).toMatch(/^See and update what you share/);
+    expect(tourFor("LA_ADMIN", false)[1].title).toMatch(/^Council/);
+    expect(guidesFor("TA", false).some((g) => g.title === "Raise a safeguarding concern")).toBe(true);
+  });
+});
