@@ -73,6 +73,17 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 | L42 | Unsaved notes are kept in the browser tab's session storage only (gone when the tab closes, and cleared on sign-out), never in local storage. | Article 32: nothing about a child is left on a shared computer. | W6 |
 | L43 | "The record on a date" shows entries as they were on that date, flags anything changed or withdrawn since, and is logged. Leaders, the DPO and the council only; the council never sees delivery notes or observations through it. | Article 5(1)(d) (accuracy, with history kept); Tribunal Procedure (HESC) Rules 2008 rule 21 (the council's response and evidence). | W10 |
 
+## Added on 13 December 2026
+
+| # | Decision | Basis | Where |
+|---|---|---|---|
+| L44 | Single sign-on never creates an account: the email the organisation's provider gives must already belong to an active eSEND account at that organisation. Families and pupils cannot use it. Revoked, expired and paused accounts are refused as for a password. | UK GDPR Article 32; Article 5(1)(f); NCSC Cloud Security Principle 10 (identity and authentication). | W1 |
+| L45 | eSEND still asks for its own authenticator code after single sign-on, unless the provider is marked as trusted for MFA and its token says MFA was done. | Article 32 (special category data about children); NCSC guidance on multi-factor authentication. | W1 |
+| L46 | An organisation can tell eSEND that someone has left through a leaver feed with its own secret token, and their access stops at once. The answer is the same whether or not the email is known, so the feed cannot be used to find out who works where. | Article 32; Q10 (access ends when someone leaves). | W1 |
+| L47 | The MIS link only reads, and only what eSEND needs: the roll (UPN, name, date of birth, year group, SEN status, leaving date) and attendance. It never writes back and never creates pupils. Differences in names, dates of birth or SEN status are shown to the school to correct at source, not overwritten. Pupil names from the MIS are shown once and not stored. | Article 5(1)(c) (minimisation) and 5(1)(d) (accuracy); Education (Pupil Registration) (England) Regulations 2006 (the school's register is the legal record); school census guidance (SEN provision codes). | W2 |
+| L48 | Only the local authority builds the Tribunal bundle, as the Practice Direction places that duty on it. Building one needs a recent sign-in and is logged with every document included. | First-tier Tribunal (HESC) Practice Direction on bundles in SEND (2025), para 20; Article 5(2) (accountability). | W10 |
+| L49 | The bundle leaves out restricted safeguarding material, documents about someone else that the LA has not reviewed, photos and files hidden after consent was withdrawn, and says what it left out. Named people can be blacked out in the pages eSEND writes; uploaded files cannot be redacted here, so the LA is told to check them. | Article 5(1)(c); Data Protection Act 2018 Schedule 2 Part 3 (third-party information); KCSIE Part 2. | W10 |
+
 ## Waiting for Hussain or the council
 
 - **N14 and Q4**: child logins (Q26) and whether a recorded ground must come before anyone new sees the plan (Q27).
@@ -83,3 +94,4 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 - **Periods to confirm**: L5, L10, L12, L17, L23 and L34.
 - **S3**: the council legal sign-off workflow for changing timescales.
 - **Option A or B, hosting, email, scanner and SMS providers**, as before.
+- **Live credentials**: each council's or school's Microsoft or Google app registration for single sign-on (W1), and which MIS feed to use (Wonde, Groupcall or the council's own) with its token (W2). Both are built and tested against stand-ins.
