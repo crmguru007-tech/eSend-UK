@@ -1,7 +1,8 @@
 /**
  * S5 and part of S3: every due date eSEND shows, with the rule and where it comes from. Pure (no database),
  * so screens can show "Why this date?" beside a date. `version` and `effectiveFrom` mark the rule set;
- * a change to a timescale means a new entry, never an edit (S3: the LA sign-off workflow is still to come).
+ * a change to a timescale means a new entry, never an edit. A school's own timescale settings change only
+ * through a proposal signed off by a council admin (S3, api/settings/changes).
  * Family response windows are minimums in law and eSEND never shortens them.
  */
 export type DueRule = { key: string; label: string; rule: string; source: string; url: string; effectiveFrom: string; version: number; familyMinimum?: boolean };

@@ -1653,3 +1653,24 @@ model MisSyncRun {
 
   @@index([tenantId, startedAt])
 }
+
+/// S3: a change to a school's statutory timescales is proposed, then signed off by a council admin who did not
+/// propose it, before it takes effect. Every proposal and decision is kept.
+model SettingChange {
+  id           String    @id @default(cuid())
+  tenantId     String
+  /// { key: new value } for timescale settings only
+  valuesJson   Json
+  /// { key: value before }
+  beforeJson   Json
+  reason       String
+  proposedById String
+  proposedAt   DateTime  @default(now())
+  /// PROPOSED | APPROVED | REJECTED | WITHDRAWN
+  status       String    @default("PROPOSED")
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+
+  @@index([tenantId, status])
+}

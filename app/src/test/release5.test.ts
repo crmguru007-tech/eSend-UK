@@ -227,3 +227,18 @@ describe("W6 drafts for every text box", async () => {
     expect(k.afterChange("", "", true)).toBe("keep");
   });
 });
+
+describe("S3 timescale sign-off", () => {
+  it("a council admin cannot sign off their own proposal", async () => {
+    const settings = await import("@/app/api/settings/route");
+    const changes = await import("@/app/api/settings/changes/route");
+    currentUser = { ...u.laAdmin1, authAt: new Date() } as SessionUser;
+    const put = await settings.PUT(new Request("http://t/api?tenantId=schoolA", { method: "PUT", body: JSON.stringify({ reviewAdviserNoticeWeeks: 8, reason: "Health asked for more notice" }) }));
+    const id = (await put.json()).proposal.id;
+    const own = await changes.POST(new Request("http://t", { method: "POST", body: JSON.stringify({ id, action: "approve", note: "fine" }) }));
+    expect(own.status).toBe(403);
+    expect((await own.json()).error).toBe("OWN_PROPOSAL");
+    expect((await changes.POST(new Request("http://t", { method: "POST", body: JSON.stringify({ id, action: "withdraw" }) }))).status).toBe(200);
+    expect(db.settingChange.rows[0].status).toBe("WITHDRAWN");
+  });
+});

@@ -56,7 +56,33 @@ export function validateSettings(input: unknown): { values: Partial<Settings>; e
   if (merged.adhocFreeSenco > merged.adhocCeilingSenco) errors.push("A SENCo's reports without a reason cannot exceed their maximum");
   if (merged.adhocFreeSocialWorker > merged.adhocCeilingSocialWorker) errors.push("A social worker's reports without a reason cannot exceed their maximum");
   if (merged.concernAckDays > merged.concernRespondDays) errors.push("Acknowledging a concern cannot take longer than responding to it");
+  errors.push(...legalErrors(values));
   return { values, errors };
+}
+
+/**
+ * S3: timescales (concern and annual review groups) change only through a signed-off proposal. The law sets
+ * limits that no setting may cross, whoever signs it off (SEND Regulations 2014 regulation 20; Children and
+ * Families Act 2014 s44).
+ */
+export const TIMESCALE_GROUPS = ["Concerns", "Annual reviews"];
+export const isTimescale = (k: string) => TIMESCALE_GROUPS.includes(SETTINGS[k as SettingKey]?.group ?? "");
+export const LEGAL_LIMITS: Partial<Record<SettingKey, { min?: number; max?: number; source: string }>> = {
+  reviewCirculateWeeksBefore: { min: 2, source: "advice must go round at least 2 weeks before the meeting (SEND Regulations 2014, reg 20(4))" },
+  reviewSchoolReportWeeksAfter: { max: 2, source: "the review report must be sent within 2 weeks of the meeting (reg 20(7))" },
+  reviewLaDecisionWeeksAfter: { max: 4, source: "the council must decide within 4 weeks of the meeting (reg 20(10))" },
+  reviewAdviserNoticeWeeks: { min: 2, source: "invitations go at least 2 weeks before the meeting (reg 20(1))" },
+  reviewMonthsUnder5: { max: 12, source: "plans are reviewed at least every 12 months (Children and Families Act 2014, s44(1))" },
+};
+
+export function legalErrors(values: Partial<Settings>) {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(values)) {
+    const lim = LEGAL_LIMITS[k as SettingKey];
+    if (!lim || typeof v !== "number") continue;
+    if ((lim.min !== undefined && v < lim.min) || (lim.max !== undefined && v > lim.max)) out.push(`${SETTINGS[k as SettingKey].label}: not allowed, because ${lim.source}`);
+  }
+  return out;
 }
 
 export async function saveSettings(tenantId: string, values: Partial<Settings>, actorId: string) {
