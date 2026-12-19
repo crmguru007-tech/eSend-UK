@@ -1,4 +1,3 @@
-app-server/.env
 app-server/uat.env
 app-server/demo.env
 db-server/.env

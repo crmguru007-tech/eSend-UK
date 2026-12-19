@@ -3,12 +3,13 @@
 For testing and demos only: seeded demo accounts, no real pupil data.
 
 ```
- users ──https──▶ app server (Docker)                         db server (Docker)
-                   caddy :80/:443 (+ :8081/:8082 by IP)       postgres:16 :5432
-                     ├─ uat  ─┐                                 ├─ esend_uat
-                     ├─ demo ─┴──────── port 5432 ────────────▶ └─ esend_demo
-                     └─ clamav (virus scanner)                  (only the app server's IP may connect)
+ users ──https──▶ app server: nginx (host) :443                db server (private 10.0.0.3)
+                   ├─ uat   container  127.0.0.1:3101 ─┐        ├─ esend-postgres :5433  (esend_uat, esend_demo)
+                   └─ demo  container  127.0.0.1:3102 ─┴─ private network ─▶ └─ esend-clamav :3310
 ```
+
+Both servers are shared with other projects, so eSEND keeps to its own ports, caps each app
+container at 768 MB, and runs the memory-heavy parts (Postgres, ClamAV) on the DB server.
 
 The app container starts its own built-in PostgreSQL only when `DATABASE_URL` points at
 127.0.0.1 or localhost. Any other host means "use that database", so nothing local is started.
@@ -16,50 +17,38 @@ The app container starts its own built-in PostgreSQL only when `DATABASE_URL` po
 ## 1. Database server
 
 ```bash
-# as root, Ubuntu/Debian
-curl -fsSL https://get.docker.com | sh
-git clone https://github.com/murtzamalik/eSEND.git /opt/esend
-cd /opt/esend/app/deploy/uat-demo/db-server
-cp .env.example .env        # set the three passwords (openssl rand -hex 24) and APP_SERVER_IP
+mkdir -p /opt/esend && cd /opt/esend   # copy app/deploy/uat-demo/db-server here
+cp .env.example .env        # three passwords (openssl rand -hex 24), APP_SERVER_IP, DB_LISTEN_ADDRESS
 docker compose up -d
-
-# Firewall: SSH from anywhere, Postgres only from the app server.
-ufw allow OpenSSH
-ufw allow from <APP_SERVER_IP> to any port 5432 proto tcp
-ufw enable
+ufw allow from 10.0.0.4 to any port 5433 proto tcp
+ufw allow from 10.0.0.4 to any port 3310 proto tcp
 ```
 
-Postgres runs with host networking so `ufw` applies (ports published by Docker bypass ufw).
-`pg_hba.conf` also only lets each user reach its own database from the app server's IP.
-The init script runs once, when the data volume is first created.
+Postgres and ClamAV use host networking so `ufw` applies (ports published by Docker bypass ufw).
+`pg_hba.conf` also lets each user reach only its own database, only from the app server's IP.
+The init script runs once, when the data volume is first created. ClamAV takes a few minutes
+to download its virus database on first start.
 
 ## 2. App server
 
 ```bash
-curl -fsSL https://get.docker.com | sh
-git clone https://github.com/murtzamalik/eSEND.git /opt/esend
+git clone https://github.com/murtzamalik/eSEND.git /opt/esend   # with this change applied
 cd /opt/esend/app/deploy/uat-demo/app-server
-cp .env.example .env
-cp uat.env.example uat.env      # DATABASE_URL with the DB server IP + esend_uat password
+cp uat.env.example uat.env      # DATABASE_URL with the esend_uat password
 cp demo.env.example demo.env    # same with esend_demo
 docker compose up -d --build
-
-ufw allow OpenSSH
-ufw allow 80,443,8081,8082/tcp
-ufw enable
+curl -I http://127.0.0.1:3101/login   # and 3102
 ```
 
-The first start takes a few minutes: ClamAV downloads its virus database before the apps start.
-Until the domains exist, open `http://<app-server-ip>:8081` (UAT) and `:8082` (demo).
 Demo login: `senco@school.test` / `Password123!` (the demo picker is on the login page).
 
 ## 3. Domains and HTTPS
 
-1. Add DNS A records for the two names (for example `uat.example.co.uk`, `demo.example.co.uk`) pointing at the app server.
-2. In `app-server/.env` set `UAT_DOMAIN` and `DEMO_DOMAIN`.
-3. In `uat.env` / `demo.env` set `APP_URL=https://<domain>` and `COOKIE_SECURE=true`.
-4. `docker compose up -d` — Caddy gets and renews the certificates itself.
-5. Optionally close 8081/8082: `ufw delete allow 8081,8082/tcp`.
+1. Add DNS A records for the two names pointing at the app server's public IP.
+2. Copy `nginx-esend.conf` to `/etc/nginx/sites-available/esend`, set the two `server_name`s,
+   link it into `sites-enabled`, `nginx -t && systemctl reload nginx`.
+3. `certbot --nginx -d <uat-domain> -d <demo-domain>`.
+4. In `uat.env` / `demo.env` set `APP_URL=https://<domain>`, then `docker compose up -d`.
 
 ## Updating
 
@@ -86,6 +75,6 @@ so a locked demo database cannot be reset this way.
 Set `CRON_SECRET` in each env file, then on the app server `crontab -e`:
 
 ```
-0 2 * * * curl -fsS -X POST -H "Authorization: Bearer <uat CRON_SECRET>" http://127.0.0.1:8081/api/cron/sessions
-5 2 * * * curl -fsS -X POST -H "Authorization: Bearer <demo CRON_SECRET>" http://127.0.0.1:8082/api/cron/sessions
+0 2 * * * curl -fsS -X POST -H "Authorization: Bearer <uat CRON_SECRET>" http://127.0.0.1:3101/api/cron/sessions
+5 2 * * * curl -fsS -X POST -H "Authorization: Bearer <demo CRON_SECRET>" http://127.0.0.1:3102/api/cron/sessions
 ```

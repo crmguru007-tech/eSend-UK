@@ -1,9 +1,11 @@
-# PostgreSQL for eSEND UAT + demo, on its own server.
+# eSEND UAT + demo: PostgreSQL (port 5433) and the ClamAV virus scanner (port 3310)
+# on the DB server. Host networking so ufw decides who connects (Docker-published
+# ports bypass ufw). Postgres listens on the private address only.
 #   cd app/deploy/uat-demo/db-server
 #   cp .env.example .env   # then fill in
 #   docker compose up -d
-# Host networking so the server firewall (ufw) controls who reaches port 5432:
-# ports published by Docker bypass ufw.
+#   ufw allow from <APP_SERVER_PRIVATE_IP> to any port 5433 proto tcp
+#   ufw allow from <APP_SERVER_PRIVATE_IP> to any port 3310 proto tcp
 services:
   postgres:
     image: postgres:16
@@ -13,14 +15,29 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
+    command: ["postgres", "-c", "port=5433", "-c", "listen_addresses=${DB_LISTEN_ADDRESS:-127.0.0.1}"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1 -p 5433"]
       interval: 10s
       retries: 5
     restart: unless-stopped
 
+  clamav:
+    image: clamav/clamav:1.5
+    container_name: esend-clamav
+    network_mode: host
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  clamav_db:
