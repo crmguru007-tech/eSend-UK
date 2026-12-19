@@ -1,0 +1,68 @@
+# eSEND UAT + demo on one app server, database on a separate server.
+# Not for real pupil data. See ../README.md.
+#   cd app/deploy/uat-demo/app-server
+#   cp uat.env.example uat.env && cp demo.env.example demo.env && cp .env.example .env   # then fill them in
+#   docker compose up -d --build
+services:
+  uat:
+    build: ../../..
+    image: esend:uat-demo
+    container_name: esend-uat
+    env_file: uat.env
+    volumes:
+      - uat_storage:/app/storage
+    depends_on:
+      clamav:
+        condition: service_healthy
+    restart: unless-stopped
+
+  demo:
+    build: ../../..
+    image: esend:uat-demo
+    container_name: esend-demo
+    env_file: demo.env
+    volumes:
+      - demo_storage:/app/storage
+    depends_on:
+      clamav:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: esend-caddy
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      # Plain-http access by IP until the domains are set up (UAT on 8081, demo on 8082).
+      - "8081:8081"
+      - "8082:8082"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - uat
+      - demo
+    restart: unless-stopped
+
+  clamav:
+    image: clamav/clamav:1.5
+    container_name: esend-clamav
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
+volumes:
+  uat_storage:
+  demo_storage:
+  caddy_data:
+  caddy_config:
+  clamav_db:

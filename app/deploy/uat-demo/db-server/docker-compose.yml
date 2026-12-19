@@ -1,0 +1,26 @@
+# PostgreSQL for eSEND UAT + demo, on its own server.
+#   cd app/deploy/uat-demo/db-server
+#   cp .env.example .env   # then fill in
+#   docker compose up -d
+# Host networking so the server firewall (ufw) controls who reaches port 5432:
+# ports published by Docker bypass ufw.
+services:
+  postgres:
+    image: postgres:16
+    container_name: esend-postgres
+    network_mode: host
+    env_file: .env
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:

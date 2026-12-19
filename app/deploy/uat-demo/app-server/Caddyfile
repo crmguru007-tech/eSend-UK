@@ -1,0 +1,20 @@
+# Until the domains exist, the sites answer on plain http at http://<server-ip>:8081 (UAT) and :8082 (demo).
+# Once DNS points at this server, set UAT_DOMAIN and DEMO_DOMAIN in .env and restart caddy:
+# Caddy then gets HTTPS certificates on its own.
+:8081 {
+	reverse_proxy uat:3000
+}
+
+:8082 {
+	reverse_proxy demo:3000
+}
+
+{$UAT_DOMAIN:uat.invalid} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy uat:3000
+}
+
+{$DEMO_DOMAIN:demo.invalid} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy demo:3000
+}
