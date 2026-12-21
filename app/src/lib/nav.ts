@@ -42,6 +42,8 @@ export function navForRole(role: Role | string | undefined | null, flags: { sltS
         label: "System",
         match: (p) => p === "/app",
       },
+      { href: "/app/enquiries", label: "Website enquiries", match: (p) => p.startsWith("/app/enquiries") },
+      { href: "/app/alerts", label: "Alerts", match: (p) => p.startsWith("/app/alerts") },
     ];
   }
 
@@ -147,6 +149,9 @@ export function homeForRole(role: Role | string): string {
 export function canAccessPath(role: Role | string, pathname: string): boolean {
   if (pathname.startsWith("/docs/pilot")) {
     return ["SENCO", "SCHOOL_ADMIN", "SYSTEM_ADMIN", "DPO"].includes(role);
+  }
+  if (pathname.startsWith("/app/enquiries")) {
+    return role === "SYSTEM_ADMIN";
   }
   if (pathname.startsWith("/app/parent")) {
     return isParentPool(role as Role);

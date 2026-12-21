@@ -22,6 +22,7 @@ Docs index: [`docs/README.md`](./docs/README.md)
 eSEND/
   docs/     product specs, knowledge books, delivery, QA
   app/      Next.js 15 + Prisma + PostgreSQL application
+  website/  eSEND 360 public website (static); its contact form posts to the app (see website/README.md)
 ```
 
 ## Quick start

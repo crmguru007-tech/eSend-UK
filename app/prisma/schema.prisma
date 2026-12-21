@@ -1796,3 +1796,40 @@ model SupportClaim {
   @@index([userId, createdAt])
   @@index([pupilId])
 }
+
+/// eSEND 360 website: an enquiry sent from the public contact form. Holds the visitor's contact details only,
+/// never pupil data (the form says so). Platform administrators work through them in System > Website enquiries.
+model WebsiteEnquiry {
+  id           String    @id @default(cuid())
+  name         String
+  email        String
+  phone        String?
+  organisation String
+  /// SCHOOL, TRUST, LA, HEALTH, PARENT, OTHER
+  orgType      String
+  jobTitle     String?
+  /// DEMO, PILOT, PRICING, PARTNERSHIP, GENERAL
+  interest     String
+  message      String
+  /// Optional numbers the visitor gave, for sizing a pilot.
+  pupilCount   Int?
+  /// Agreed to the enquiry privacy notice (required to submit).
+  privacyAgreed Boolean  @default(false)
+  /// Opted in to occasional product news (separate, optional).
+  marketingOptIn Boolean @default(false)
+  /// Page the form was sent from, e.g. https://esend360.co.uk/#contact
+  sourceUrl    String?
+  /// SHA-256 of the sender's IP with a server secret, used only to slow down repeat senders.
+  ipHash       String?
+  /// NEW, CONTACTED, QUALIFIED, CLOSED, SPAM
+  status       String    @default("NEW")
+  /// Internal notes by the platform team; never shown to the visitor.
+  notes        String?
+  handledById  String?
+  handledAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([ipHash, createdAt])
+}
