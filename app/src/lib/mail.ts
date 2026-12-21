@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import nodemailer from "nodemailer";
 import { prisma } from "./db";
 import { appBaseUrl } from "./invites";
 
@@ -8,6 +9,8 @@ import { appBaseUrl } from "./invites";
  *   - unset or "none": messages stay queued (nothing leaves the app; links are still shown on screen)
  *   - "log": development only, prints the message to the server log and marks it sent
  *   - "http": POSTs { to, subject, text } as JSON to MAIL_HTTP_URL with `Authorization: Bearer MAIL_HTTP_TOKEN`
+ *   - "smtp": sends through SMTP_HOST / SMTP_PORT (587 STARTTLS or 465 TLS) with SMTP_USER / SMTP_PASSWORD,
+ *     from MAIL_FROM (for example `eSEND <noreply@example.org>`). Works with Brevo, Microsoft 365, Google, etc.
  * A real provider (GOV.UK Notify, Microsoft 365, SendGrid...) is one more adapter once Q2 is answered.
  */
 
@@ -125,6 +128,26 @@ export function adapterFromEnv(env: NodeJS.ProcessEnv = process.env): MailAdapte
       send: async (m) => {
         const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.MAIL_HTTP_TOKEN ?? ""}` }, body: JSON.stringify(m) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      },
+    };
+  }
+  if (provider === "smtp") {
+    const host = env.SMTP_HOST;
+    const from = env.MAIL_FROM;
+    if (!host) throw new Error("SMTP_HOST is not set");
+    if (!from) throw new Error("MAIL_FROM is not set");
+    const port = Number(env.SMTP_PORT || 587);
+    const transport = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      requireTLS: port !== 465 && env.SMTP_REQUIRE_TLS !== "false",
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD ?? "" } : undefined,
+    });
+    return {
+      name: "smtp",
+      send: async (m) => {
+        await transport.sendMail({ from, to: m.to, subject: m.subject, text: m.text });
       },
     };
   }
