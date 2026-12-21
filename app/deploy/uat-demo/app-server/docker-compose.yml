@@ -1,0 +1,37 @@
+# eSEND UAT + demo on the app server. The database and the virus scanner run on the
+# DB server (see ../db-server). The server's own nginx serves HTTPS and forwards to
+# 127.0.0.1:3101 (UAT) and 127.0.0.1:3102 (demo). Not for real pupil data.
+#   cd app/deploy/uat-demo/app-server
+#   cp uat.env.example uat.env && cp demo.env.example demo.env   # then fill them in
+#   docker compose up -d --build
+x-esend: &esend
+  build: ../../..
+  image: esend:uat-demo
+  restart: unless-stopped
+  # Shared server: cap memory so eSEND can't starve the other services.
+  mem_limit: 768m
+  environment:
+    NODE_OPTIONS: --max-old-space-size=512
+
+services:
+  uat:
+    <<: *esend
+    container_name: esend-uat
+    env_file: uat.env
+    ports:
+      - "127.0.0.1:3101:3000"
+    volumes:
+      - uat_storage:/app/storage
+
+  demo:
+    <<: *esend
+    container_name: esend-demo
+    env_file: demo.env
+    ports:
+      - "127.0.0.1:3102:3000"
+    volumes:
+      - demo_storage:/app/storage
+
+volumes:
+  uat_storage:
+  demo_storage:
