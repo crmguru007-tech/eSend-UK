@@ -12,6 +12,8 @@ const prisma = new PrismaClient();
 
 /** Demo accounts share one known password, so never seed a production database by accident. */
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "Password123!";
+/** DEMO_ACCOUNTS_MFA=false seeds the demo accounts without an authenticator code, for public demos. */
+const DEMO_ACCOUNTS_MFA = process.env.DEMO_ACCOUNTS_MFA !== "false";
 
 /**
  * A fresh random authenticator secret (base32, 160 bits) for each demo MFA account. MFA can only be set up
@@ -101,7 +103,8 @@ async function main() {
   const created: Record<string, string> = {};
   const mfaSecrets: Record<string, string> = {};
   for (const u of users) {
-    const mfaSecret = u.mfa ? demoTotpSecret() : null;
+    const mfa = Boolean(u.mfa) && DEMO_ACCOUNTS_MFA;
+    const mfaSecret = mfa ? demoTotpSecret() : null;
     if (mfaSecret) mfaSecrets[u.email] = mfaSecret;
     const row = await prisma.user.create({
       data: {
@@ -110,7 +113,7 @@ async function main() {
         role: u.role,
         organisationId: u.organisationId,
         passwordHash,
-        mfaEnabled: Boolean(u.mfa),
+        mfaEnabled: mfa,
         // A random secret per account and per seed: there is no shared MFA code.
         mfaSecret,
         identityPool: u.role === "PARENT" ? "parent_external" : "professional",
