@@ -3,6 +3,8 @@ import { getSessionUser } from "@/lib/auth";
 import { importPlan } from "@/lib/plan-vault";
 import { PlanFileError } from "@/lib/ehcp-extract";
 import { requirePupilAccess, withAuthz } from "@/lib/authz";
+import { prisma } from "@/lib/db";
+import { notify } from "@/lib/notify";
 
 export async function POST(req: Request) {
   const user = await getSessionUser();
@@ -24,6 +26,13 @@ export async function POST(req: Request) {
         filename: file.name,
         bytes,
       });
+      // 360 feedback (video 2): when someone other than the SENCo loads a plan (an administrator, the headteacher
+      // or the council sending it straight in), the SENCo is told so they can check and activate it.
+      if (user.role !== "SENCO") {
+        const sencos = await prisma.user.findMany({ where: { organisationId: pupil.tenantId, role: "SENCO", accessRevokedAt: null }, select: { id: true } });
+        const fromCouncil = user.role === "LA_USER" || user.role === "LA_ADMIN";
+        await notify(sencos.map((s) => s.id), "planVersion", fromCouncil ? "The council has sent a plan into eSEND: please check and activate it" : "A plan has been loaded: please check and activate it", `/app/pupils/${pupil.id}`);
+      }
       return NextResponse.json(result);
     } catch (e) {
       if (e instanceof PlanFileError) {

@@ -3,6 +3,7 @@ import type { Audience, Role } from "@prisma/client";
 import { isFuture, startOfDay } from "date-fns";
 
 import { getSettings } from "./settings";
+import { chooseSensitivity, defaultSensitivity } from "./sensitivity";
 
 export async function createReport(params: {
   pupilId: string;
@@ -15,6 +16,7 @@ export async function createReport(params: {
   body: string;
   audience: Audience;
   reasonOverride?: string;
+  sensitivity?: unknown;
 }) {
   if (params.authorRole !== "SENCO" && params.authorRole !== "SOCIAL_WORKER") {
     throw Object.assign(new Error("FORBIDDEN"), { code: "FORBIDDEN" });
@@ -22,6 +24,8 @@ export async function createReport(params: {
   if (isFuture(params.periodEnd) || isFuture(params.periodStart)) {
     throw Object.assign(new Error("FUTURE_DATE"), { code: "FUTURE_DATE" });
   }
+  // Q1: social workers' reports default to social care (S3); authors may narrow, never widen.
+  const sensitivity = chooseSensitivity(params.sensitivity, defaultSensitivity(params.authorRole, "report"));
   // E6, E8: limits come from the school's settings (headteacher or LA manager).
   const settings = await getSettings(params.tenantId);
   const words = params.body.trim().split(/\s+/).filter(Boolean).length;
@@ -79,6 +83,7 @@ export async function createReport(params: {
       audience: params.audience,
       wordCount: words,
       lateEntry,
+      sensitivity,
     },
   });
 }

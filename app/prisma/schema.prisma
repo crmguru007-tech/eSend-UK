@@ -107,42 +107,74 @@ model OrgSetting {
 }
 
 model User {
-  id                  String             @id @default(cuid())
-  email               String             @unique
-  name                String
-  passwordHash        String
-  role                Role
-  organisationId      String?
-  organisation        Organisation?      @relation(fields: [organisationId], references: [id])
-  mfaEnabled          Boolean            @default(false)
+  id                            String             @id @default(cuid())
+  email                         String             @unique
+  name                          String
+  passwordHash                  String
+  role                          Role
+  organisationId                String?
+  organisation                  Organisation?      @relation(fields: [organisationId], references: [id])
+  mfaEnabled                    Boolean            @default(false)
   /// Base32 TOTP secret (RFC 6238). Null until the user completes enrolment.
-  mfaSecret           String?
+  mfaSecret                     String?
   /// Secret generated at first MFA login, promoted to mfaSecret once a valid code is entered.
-  mfaPendingSecret    String?
+  mfaPendingSecret              String?
   /// Last accepted TOTP time step, so a code cannot be replayed.
-  mfaLastUsedStep     Int?
-  failedLoginCount    Int                @default(0)
-  lockedUntil         DateTime?
+  mfaLastUsedStep               Int?
+  failedLoginCount              Int                @default(0)
+  lockedUntil                   DateTime?
   /// True while the account waits for its owner to set a password via a one-time invite link.
-  passwordSetRequired Boolean            @default(false)
-  accessRevokedAt     DateTime?
-  accessExpiresAt     DateTime?
-  identityPool        String             @default("professional")
+  passwordSetRequired           Boolean            @default(false)
+  accessRevokedAt               DateTime?
+  accessExpiresAt               DateTime?
+  /// R8: the headteacher confirmed safer-recruitment checks (no DBS details are stored).
+  regulatedActivity             Boolean            @default(true)
+  saferRecruitmentConfirmedAt   DateTime?
+  saferRecruitmentConfirmedById String?
+  /// S2: how and in what language this person wants to hear from eSEND. EMAIL | IN_APP | SMS | POST
+  notifyChannel                 String             @default("EMAIL")
+  language                      String             @default("en")
+  /// S6: quiet hours (UK time, whole hours). Non-urgent emails wait; statutory letters never do.
+  quietFromHour                 Int?
+  quietToHour                   Int?
+  /// U5 and U6: designated medical or clinical officer (HEALTH) or designated social care officer
+  /// (SOCIAL_CARE) for a council area, set by that council's admin.
+  oversightArea                 String?
+  oversightLaId                 String?
+  /// Q10: last successful sign-in; accounts unused for 90 days are suspended.
+  lastLoginAt                   DateTime?
+  suspendedAt                   DateTime?
+  suspendedReason               String?
+  identityPool                  String             @default("professional")
   /// A3: plan sections (letters A-K) this person may not see, set by the headteacher or school admin.
-  restrictedSections  Json?
+  restrictedSections            Json?
   /// J6: for LA users, whether they may draft and issue plan amendments. LA admins grant and withdraw it.
-  planAmendAllowed    Boolean            @default(true)
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
-  sessions            Session[]
-  pupilAssignments    PupilAssignment[]
-  parentLinks         ParentPupilLink[]  @relation("ParentUser")
-  deliveryRecords     DeliveryRecord[]
-  observations        Observation[]
-  comments            Comment[]
-  reports             Report[]
-  auditEvents         AuditEvent[]       @relation("AuditActor")
-  passwordSetTokens   PasswordSetToken[]
+  planAmendAllowed              Boolean            @default(true)
+  /// V11 (part): for LA users, whether they may record LA decisions (after a review, and later on requests).
+  /// Granted and withdrawn by the LA admin separately from amend.
+  planDecideAllowed             Boolean            @default(true)
+  /// R1: named designated safeguarding lead (or deputy) at their school. Safeguarding concerns route to them
+  /// and only they read restricted safeguarding (S4) content.
+  designatedSafeguardingLead    Boolean            @default(false)
+  /// 360 feedback (videos 4 and 7): the senior leadership team member who manages the SEND department.
+  /// Overdue actions and escalations go to the SENCo and this person first, and to the headteacher only if
+  /// they are not acted on. Kept separate from the headteacher and the safeguarding lead.
+  sltSendLead                   Boolean            @default(false)
+  /// 360 feedback (video 10): the Registered Care Manager of a social care provider (the provider's
+  /// equivalent of the school's safeguarding lead and headteacher). Safeguarding concerns raised by the
+  /// provider's staff go to them, and only they notify the council, CQC, the police and others.
+  registeredCareManager         Boolean            @default(false)
+  createdAt                     DateTime           @default(now())
+  updatedAt                     DateTime           @updatedAt
+  sessions                      Session[]
+  pupilAssignments              PupilAssignment[]
+  parentLinks                   ParentPupilLink[]  @relation("ParentUser")
+  deliveryRecords               DeliveryRecord[]
+  observations                  Observation[]
+  comments                      Comment[]
+  reports                       Report[]
+  auditEvents                   AuditEvent[]       @relation("AuditActor")
+  passwordSetTokens             PasswordSetToken[]
 }
 
 /// One-time link that lets a user set their own password (parent invites, resets).
@@ -169,45 +201,60 @@ model Session {
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
+  /// Q11: last time the person proved who they are (sign-in or re-authentication).
+  reauthAt   DateTime?
 }
 
 model Pupil {
-  id                 String             @id @default(cuid())
-  tenantId           String
-  homeSchool         Organisation       @relation("HomeSchool", fields: [tenantId], references: [id])
-  legalName          String
-  preferredName      String?
-  dateOfBirth        DateTime
-  upn                String?
-  admissionNumber    String?
-  sex                String?
-  yearGroup          String?
-  tutorGroup         String?
-  homeLanguage       String?
-  senStatus          String? // NONE | SEN_SUPPORT | EHCP
-  startDate          DateTime?
-  status             PupilStatus        @default(ACTIVE)
-  leftAt             DateTime?
+  id                     String             @id @default(cuid())
+  tenantId               String
+  homeSchool             Organisation       @relation("HomeSchool", fields: [tenantId], references: [id])
+  legalName              String
+  preferredName          String?
+  dateOfBirth            DateTime
+  upn                    String?
+  admissionNumber        String?
+  sex                    String?
+  yearGroup              String?
+  tutorGroup             String?
+  homeLanguage           String?
+  senStatus              String? // NONE | SEN_SUPPORT | EHCP
+  startDate              DateTime?
+  status                 PupilStatus        @default(ACTIVE)
+  leftAt                 DateTime?
+  /// R6: looked after, child protection plan, previously looked after (adopted or special guardianship),
+  /// care leaver. Seen only by school leaders, the safeguarding lead and the council.
+  lookedAfter            Boolean            @default(false)
+  childProtectionPlan    Boolean            @default(false)
+  previouslyLookedAfter  Boolean            @default(false)
+  careLeaver             Boolean            @default(false)
+  statusFlagsUpdatedAt   DateTime?
+  statusFlagsUpdatedById String?
   /// A9: who holds the rights once the pupil is over compulsory school age: PARENT (until decided),
   /// YOUNG_PERSON, or REPRESENTATIVE (a parent acting for a young person who lacks capacity).
-  rightsHolder       String?
-  rightsDecidedAt    DateTime?
-  rightsDecisionJson Json?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  assignments        PupilAssignment[]
-  parentLinks        ParentPupilLink[]
-  dualLinks          DualRegistration[]
-  plans              EhcpVersion[]
-  provisions         ProvisionItem[]
-  outcomes           Outcome[]
-  expectedSessions   ExpectedSession[]
-  deliveryRecords    DeliveryRecord[]
-  observations       Observation[]
-  accessBlocks       AccessBlock[]
-  reviewPacks        ReviewPack[]
-  concerns           Concern[]
-  aboutMe            AboutMeProfile?
+  rightsHolder           String?
+  rightsDecidedAt        DateTime?
+  rightsDecisionJson     Json?
+  /// Q3: home address. When addressRestricted is set (S5, restricted location), only the school's
+  /// safeguarding leads, SENCo and headteacher see it; everyone else sees "Restricted address".
+  address                String?
+  addressRestricted      Boolean            @default(false)
+  addressUpdatedAt       DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  assignments            PupilAssignment[]
+  parentLinks            ParentPupilLink[]
+  dualLinks              DualRegistration[]
+  plans                  EhcpVersion[]
+  provisions             ProvisionItem[]
+  outcomes               Outcome[]
+  expectedSessions       ExpectedSession[]
+  deliveryRecords        DeliveryRecord[]
+  observations           Observation[]
+  accessBlocks           AccessBlock[]
+  reviewPacks            ReviewPack[]
+  concerns               Concern[]
+  aboutMe                AboutMeProfile?
 
   @@unique([tenantId, upn])
   @@index([tenantId, status])
@@ -228,13 +275,15 @@ model DualRegistration {
 }
 
 model PupilAssignment {
-  id        String   @id @default(cuid())
-  pupilId   String
-  pupil     Pupil    @relation(fields: [pupilId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  pupilId    String
+  pupil      Pupil     @relation(fields: [pupilId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  /// Q9: last confirmed in a quarterly access review.
+  reviewedAt DateTime?
 
   @@unique([pupilId, userId])
 }
@@ -326,6 +375,11 @@ model ProvisionItem {
   scheduleJson       Json?
   scheduleEffective  DateTime?
   recordingFrequency String?
+  /// N7: set when the assigned member of staff leaves or loses access; cleared on reassignment.
+  staffingFlagAt     DateTime?
+  staffingFlagReason String?
+  /// N3: when the "still unassigned 10 school days after activation" alert went out.
+  unassignedAlertAt  DateTime?
   createdAt          DateTime          @default(now())
   expectedSessions   ExpectedSession[]
   deliveryRecords    DeliveryRecord[]
@@ -345,6 +399,8 @@ model Outcome {
   measureMethod    String?
   evidenceRequired String?
   reviewDate       DateTime?
+  /// N13: preparing-for-adulthood areas (school metadata; never changes the plan wording).
+  pfaTagsJson      Json?
   ratings          OutcomeRating[]
 }
 
@@ -354,6 +410,8 @@ model OutcomeRating {
   outcome      Outcome        @relation(fields: [outcomeId], references: [id])
   rating       String
   evidenceRef  String
+  /// N10: the step this rating cites, if any.
+  stepId       String?
   proposedById String
   status       ApprovalStatus @default(SUBMITTED)
   approvedById String?
@@ -409,10 +467,18 @@ model DeliveryRecord {
   note              String?
   occurredAt        DateTime
   durationMinutes   Int?
+  /// N5: group size as delivered (defaults from the schedule).
+  groupSize         Int?
+  /// U11: recorded by a delegate on behalf of the named adviser; both names show.
+  onBehalfOfUserId  String?
+  /// N6: this session makes up a missed one (the missed expected session's id).
+  makesUpSessionId  String?          @unique
   approvalStatus    ApprovalStatus   @default(SUBMITTED)
   audience          Audience         @default(STAFF)
   version           Int              @default(1)
   lateEntry         Boolean          @default(false)
+  /// Q1: sensitivity class of the note (lib/sensitivity.ts). The delivery status itself stays visible.
+  sensitivity       String           @default("S1")
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   history           RecordHistory[]
@@ -432,6 +498,10 @@ model Observation {
   audience              Audience        @default(SENCO_ONLY)
   sensitiveReviewNeeded Boolean         @default(false)
   sensitiveReviewPassed Boolean         @default(false)
+  /// Q1: sensitivity class S0, S1, S2, S2_MH, S3, S4 or S5 (see lib/sensitivity.ts).
+  sensitivity           String          @default("S1")
+  /// Q2: short summary shown instead of the body to people who may only see a summary (mental health notes).
+  summary               String?
   version               Int             @default(1)
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
@@ -468,6 +538,8 @@ model Comment {
   /// D4: earlier wordings, oldest first: [{ body, editedAt }]. The current wording is `body`.
   previousJson   Json?
   editedAt       DateTime?
+  /// Q1: sensitivity class (lib/sensitivity.ts).
+  sensitivity    String         @default("S1")
 }
 
 model Report {
@@ -484,6 +556,8 @@ model Report {
   audience    Audience
   wordCount   Int
   lateEntry   Boolean          @default(false)
+  /// Q1: sensitivity class (lib/sensitivity.ts).
+  sensitivity String           @default("S1")
   createdAt   DateTime         @default(now())
   addenda     ReportAddendum[]
 }
@@ -498,16 +572,24 @@ model ReportAddendum {
 }
 
 model ActionItem {
-  id          String   @id @default(cuid())
-  pupilId     String
-  tenantId    String
-  gapRef      String?
-  title       String
-  ownerUserId String
-  dueDate     DateTime
-  status      String   @default("OPEN")
-  escalated   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id           String   @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  gapRef       String?
+  title        String
+  ownerUserId  String
+  dueDate      DateTime
+  status       String   @default("OPEN")
+  escalated    Boolean  @default(false)
+  /// 360 feedback: when the action was escalated (by hand, or by becoming overdue) to the SENCo and the SLT
+  /// lead for SEND; when the SLT lead acted on it; and when it went on to the headteacher because they had not.
+  escalatedAt     DateTime?
+  sltActedAt      DateTime?
+  sltActedById    String?
+  headEscalatedAt DateTime?
+  /// O12: an action agreed at a review meeting.
+  reviewPackId String?
+  createdAt    DateTime @default(now())
 }
 
 model AboutMeProfile {
@@ -519,25 +601,68 @@ model AboutMeProfile {
 }
 
 model ReviewPack {
-  id                 String               @id @default(cuid())
-  pupilId            String
-  pupil              Pupil                @relation(fields: [pupilId], references: [id])
-  tenantId           String
-  meetingDate        DateTime?
-  status             String               @default("DRAFT")
-  frozenAt           DateTime?
-  snapshotJson       Json?
-  circulateBy        DateTime?
-  schoolReportBy     DateTime?
-  laDecisionBy       DateTime?
-  decisionLetterDate DateTime?
-  appealDeadline     DateTime?
+  id                   String               @id @default(cuid())
+  pupilId              String
+  pupil                Pupil                @relation(fields: [pupilId], references: [id])
+  tenantId             String
+  meetingDate          DateTime?
+  status               String               @default("DRAFT")
+  frozenAt             DateTime?
+  snapshotJson         Json?
+  circulateBy          DateTime?
+  schoolReportBy       DateTime?
+  laDecisionBy         DateTime?
+  decisionLetterDate   DateTime?
+  appealDeadline       DateTime?
   /// Review postponed (I7): new date and why.
-  postponedFrom      DateTime?
-  postponedReason    String?
-  createdById        String?
-  createdAt          DateTime             @default(now())
-  contributions      ReviewContribution[]
+  postponedFrom        DateTime?
+  postponedReason      String?
+  /// O5: attendance for the review period, entered until the MIS link (W2) exists: { percent, period, source }.
+  attendanceJson       Json?
+  /// O6: the meeting was held on this date, and what was recorded at it (attendees, views, progress, provision).
+  heldAt               DateTime?
+  meetingRecordJson    Json?
+  /// O6: the review's recommendation to the LA: MAINTAIN, AMEND or CEASE.
+  recommendation       String?
+  /// O7: review report sent to the LA and everyone invited.
+  reportSentAt         DateTime?
+  reportSentById       String?
+  reportRecipientsJson Json?
+  /// O8: the LA's decision after the review: MAINTAIN, AMEND or CEASE.
+  laDecision           String?
+  laDecisionAt         DateTime?
+  laDecisionById       String?
+  laDecisionNote       String?
+  /// O12: where the meeting is, or the remote link (kept out of calendar titles).
+  meetingLocation      String?
+  meetingLink          String?
+  /// O10: this review was brought forward (an early or interim review).
+  earlyReviewRequestId String?
+  /// 360 feedback (video 6): the note-taker is a role on each review (the SENCo by default, or someone else,
+  /// such as the council's officer when the council runs the review).
+  noteTakerUserId      String?
+  /// Before the pack goes out: someone confirmed it was checked for what must not be shared (safeguarding
+  /// records, third-party details, a separated parent's address). Then the dated version is locked and
+  /// who it went to is logged.
+  redactionCheckedAt   DateTime?
+  redactionCheckedById String?
+  circulatedToJson     Json?
+  /// The report is a separate document from the meeting notes: drafted by the SENCo, out for comment (comment
+  /// only) for a short window, signed off by the headteacher or their delegate, then sent and locked.
+  /// DRAFT | OUT_FOR_COMMENT | SIGNED_OFF | SENT
+  reportStatus         String?
+  reportBody           String?
+  commentWindowEndsAt  DateTime?
+  signOffDelegateId    String?
+  signedOffById        String?
+  signedOffAt          DateTime?
+  reportLockedAt       DateTime?
+  reportVersion        Int                  @default(0)
+  /// Earlier sent versions: [{ version, body, lockedAt, correctedBecause }]
+  reportVersionsJson   Json?
+  createdById          String?
+  createdAt            DateTime             @default(now())
+  contributions        ReviewContribution[]
 }
 
 model ReviewContribution {
@@ -554,6 +679,29 @@ model ReviewContribution {
   /// The account invited to write it (a linked parent or a professional), if they have one.
   contributorUserId String?
   submittedById     String?
+  /// 360 feedback (video 6): the child's views in their own accessible format, and how they were gathered.
+  /// SYMBOLS | AUDIO | SCRIBED | DRAWING | WRITTEN | CONVERSATION | OTHER
+  viewsFormat       String?
+  howGathered       String?
+  /// Received after the pack was circulated: issued as a marked addendum, not folded into the locked pack.
+  addendum          Boolean    @default(false)
+}
+
+/// 360 feedback (video 6): comments on the draft review report from the family and professionals. They never
+/// change the report; they sit alongside it (a parent who disagrees has their view recorded next to the school's).
+model ReviewReportComment {
+  id           String   @id @default(cuid())
+  reviewPackId String
+  pupilId      String
+  authorUserId String
+  authorName   String
+  authorRole   String
+  body         String
+  /// Sent after the comment window closed: still attached, marked late.
+  late         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([reviewPackId])
 }
 
 model Concern {
@@ -571,6 +719,13 @@ model Concern {
   respondDueAt DateTime?
   escalated    Boolean   @default(false)
   legalHold    Boolean   @default(false)
+  /// Q1: sensitivity class. Safeguarding concerns are always S4.
+  sensitivity  String    @default("S1")
+  /// R1: who the concern was routed to: { dsl: [userIds], heads: [userIds], careManagers: [userIds], noDslNamed: bool }.
+  routingJson  Json?
+  /// 360 feedback (video 10): a concern raised by a social care provider's staff belongs to that provider
+  /// and goes to its Registered Care Manager, not to the school.
+  providerOrgId String?
   createdAt    DateTime  @default(now())
 }
 
@@ -583,6 +738,9 @@ model ConsentRecord {
   grantedAt    DateTime?
   withdrawnAt  DateTime?
   recordedById String
+  /// T6: how it was given (ONLINE or PAPER) and, for paper, what evidence was seen (a scan, a signed form).
+  method       String?
+  evidenceNote String?
 }
 
 model RetentionPolicy {
@@ -590,6 +748,9 @@ model RetentionPolicy {
   tenantId         String
   recordType       String
   retainUntilYears Int      @default(25)
+  /// Q19: who owns this period and where it comes from (e.g. the IRMS toolkit or the LA's schedule).
+  owner            String?
+  source           String?
   updatedAt        DateTime @updatedAt
 }
 
@@ -678,14 +839,98 @@ model PlanAmendmentDraft {
   reason           String?
   effectiveDate    DateTime?
   authorityRef     String?
+  /// DRAFT (LA only), SERVED (proposals with the family, P2), ISSUED, NOT_AMENDED (P3), WITHDRAWN
   status           String    @default("DRAFT")
   issuedVersionId  String?
   createdById      String
   updatedById      String?
+  /// P2: served to the family; the day served is day 1 of at least 15 days to respond.
+  servedAt         DateTime?
+  servedById       String?
+  responseDueBy    DateTime?
+  /// P3: 8 weeks from serving for the amended plan or a notice that it will not be amended.
+  finalDueBy       DateTime?
+  outcomeAt        DateTime?
+  outcomeReason    String?
+  /// P3: who the outcome went to, with appeal and mediation information: { recipients, appealText, healthBody }
+  noticeJson       Json?
+  remindersJson    Json?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
   @@index([pupilId, status])
+}
+
+/// P2: the family's response to proposed amendments: a comment, a request for a meeting, or a setting.
+model AmendmentResponse {
+  id                    String   @id @default(cuid())
+  draftId               String
+  pupilId               String
+  userId                String
+  /// COMMENT, MEETING, SETTING
+  kind                  String
+  text                  String?
+  settingName           String?
+  settingOrganisationId String?
+  /// MAINSTREAM, SPECIAL, INDEPENDENT_SPECIAL, FE_COLLEGE, OTHER
+  settingType           String?
+  late                  Boolean  @default(false)
+  createdAt             DateTime @default(now())
+
+  @@index([draftId])
+}
+
+/// P2: a setting consulted on the proposed changes (the current school, or one the family asked for).
+model AmendmentConsultation {
+  id             String    @id @default(cuid())
+  draftId        String
+  pupilId        String
+  organisationId String?
+  settingName    String
+  sentAt         DateTime  @default(now())
+  responseText   String?
+  respondedAt    DateTime?
+  respondedById  String?
+
+  @@index([draftId])
+}
+
+/// P7: mediation or an appeal puts everything about the child on legal hold until lifted with a reason.
+model CaseHold {
+  id         String    @id @default(cuid())
+  pupilId    String
+  tenantId   String
+  /// MEDIATION, APPEAL, OTHER
+  kind       String
+  reason     String
+  reference  String?
+  openedById String
+  openedAt   DateTime  @default(now())
+  liftedAt   DateTime?
+  liftedById String?
+  liftReason String?
+
+  @@index([pupilId])
+}
+
+/// N10: steps towards an outcome agreed with the family and child. School records; never change the plan.
+model OutcomeStep {
+  id               String    @id @default(cuid())
+  outcomeId        String
+  pupilId          String
+  tenantId         String
+  wording          String
+  targetDate       DateTime?
+  /// NOT_STARTED, IN_PROGRESS, ACHIEVED, DROPPED
+  status           String    @default("NOT_STARTED")
+  agreedWithFamily Boolean   @default(false)
+  agreedWithChild  Boolean   @default(false)
+  position         Int       @default(0)
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([outcomeId])
 }
 
 /// The pupil's own views (H3), with how they were captured and who helped.
@@ -694,6 +939,8 @@ model PupilVoice {
   pupilId        String
   tenantId       String
   body           String
+  /// N11: the outcome this is the child's view of, if any.
+  outcomeId      String?
   /// SPOKEN, WRITTEN, SYMBOLS, DRAWING, SIGNED or OTHER.
   method         String
   /// "Own words, no help" or who helped and how, e.g. "TA scribed".
@@ -756,16 +1003,20 @@ model SarRequest {
 /// (MAIL_PROVIDER). Messages hold a fixed wording and a link only, never pupil details. The link is
 /// cleared once sent, because an invite link is a one-time credential.
 model EmailOutbox {
-  id        String    @id @default(cuid())
-  toUserId  String?
-  toEmail   String
-  template  String
-  link      String?
-  status    String    @default("QUEUED") // QUEUED, SENT, FAILED
-  attempts  Int       @default(0)
-  lastError String?
-  createdAt DateTime  @default(now())
-  sentAt    DateTime?
+  id         String    @id @default(cuid())
+  toUserId   String?
+  toEmail    String
+  template   String
+  link       String?
+  status     String    @default("QUEUED") // QUEUED, SENT, FAILED
+  /// S1: numbers and a first name for templates that need them (the weekly digest). Never pupil details.
+  valuesJson Json?
+  attempts   Int       @default(0)
+  lastError  String?
+  createdAt  DateTime  @default(now())
+  sentAt     DateTime?
+  /// S6: held until this time because of the person's quiet hours (non-urgent only).
+  notBefore  DateTime?
 
   @@index([status, createdAt])
   @@index([toUserId, template, createdAt])
@@ -774,22 +1025,42 @@ model EmailOutbox {
 /// H2 and K7: files uploaded for a review contribution, or pupil media (photos, work samples).
 /// Every file is scanned before it is stored and checked by its real type, not its name.
 model Attachment {
-  id           String    @id @default(cuid())
-  tenantId     String
-  pupilId      String
-  kind         String // REVIEW_CONTRIBUTION or MEDIA
-  ownerId      String? // the ReviewContribution id for REVIEW_CONTRIBUTION
-  filename     String
-  fileType     String
-  sizeBytes    Int
-  storageKey   String
-  checksum     String
-  scanEngine   String
-  uploadedById String
-  caption      String?
-  consentId    String? // MEDIA: the consent it relied on
-  hiddenAt     DateTime? // set when the consent is withdrawn; the file is then due for deletion
-  createdAt    DateTime  @default(now())
+  id                     String    @id @default(cuid())
+  tenantId               String
+  pupilId                String
+  kind                   String // REVIEW_CONTRIBUTION or MEDIA
+  ownerId                String? // the ReviewContribution id for REVIEW_CONTRIBUTION
+  filename               String
+  fileType               String
+  sizeBytes              Int
+  storageKey             String
+  checksum               String
+  scanEngine             String
+  uploadedById           String
+  caption                String?
+  consentId              String? // MEDIA: the consent it relied on
+  hiddenAt               DateTime? // set when the consent is withdrawn; the file is then due for deletion
+  /// Q1: sensitivity class (lib/sensitivity.ts).
+  sensitivity            String    @default("S1")
+  /// T21: typed documents. docType from lib/documents.ts; author and report date as written on it;
+  /// the consent purpose it relies on and the need it evidences.
+  docType                String?
+  authorName             String?
+  reportDate             DateTime?
+  consentPurpose         String?
+  needArea               String?
+  /// T21: information about someone else (a sibling, another adult) must be reviewed by the LA before
+  /// anyone outside the LA, other than the uploader, sees it.
+  thirdParty             Boolean   @default(false)
+  thirdPartyReviewedAt   DateTime?
+  thirdPartyReviewedById String?
+  /// N8: outcomes and provision items this evidence shows (ids).
+  outcomeIdsJson         Json?
+  provisionIdsJson       Json?
+  /// 360 feedback (video 11): the graduated approach item this evidences, "cycleId:rowIndex"
+  /// (or "cycleId" for the cycle as a whole).
+  graduatedRef           String?
+  createdAt              DateTime  @default(now())
 
   @@index([pupilId, kind])
 }
@@ -810,4 +1081,718 @@ model DisposalRequest {
   createdAt     DateTime  @default(now())
 
   @@index([tenantId, status])
+}
+
+/// O4: a short questionnaire sent with a review invitation (parent, young person or child version).
+/// Answers go into the review pack, attributed. The child version can be filled in with an adult's help.
+model ReviewQuestionnaire {
+  id               String    @id @default(cuid())
+  reviewPackId     String
+  pupilId          String
+  tenantId         String
+  /// PARENT, YOUNG_PERSON or CHILD.
+  version          String
+  /// The account it was sent to (a parent or the young person), if any. Null for a child version the school completes with the child.
+  respondentUserId String?
+  respondentLabel  String
+  status           String    @default("SENT")
+  answersJson      Json?
+  /// Child version: who helped and whether the child agrees this is what they meant.
+  helpedBy         String?
+  childAgrees      Boolean?
+  submittedById    String?
+  sentAt           DateTime  @default(now())
+  returnedAt       DateTime?
+
+  @@index([reviewPackId])
+}
+
+/// X1: every council-side event, whichever way the council works (native screens, its own system, or
+/// off-platform where the school or family records what the council did). One row per event, audited alike.
+model CouncilEvent {
+  id             String   @id @default(cuid())
+  laId           String?
+  pupilId        String
+  schoolId       String
+  /// REQUEST_RECEIVED | ASSESSMENT_DECISION | ADVICE_REQUESTED | PLAN_ISSUED | PLAN_AMENDED | REVIEW_DECISION | CEASE | TRANSFER | TRIBUNAL_ORDER | DECISION_LETTER
+  kind           String
+  /// NATIVE | INTEGRATED | OFF_PLATFORM: the LA's mode when the event happened (X5)
+  implementation String
+  /// LA_SCREEN | CONNECTOR | RECORDED_BY_SCHOOL | RECORDED_BY_FAMILY
+  source         String
+  entityType     String
+  entityId       String?
+  detailJson     Json?
+  actorId        String?
+  occurredAt     DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([pupilId])
+  @@index([laId, kind])
+}
+
+/// T1: one child, one case. Carries the request journey; existing pupils and plans attach without change.
+model SendCase {
+  id          String   @id @default(cuid())
+  pupilId     String   @unique
+  tenantId    String
+  /// Brief 7.2: READINESS_DRAFT, REFERRAL, SUBMITTED, SUBMITTED_EXTERNAL, INFO_NEEDED, CONSIDERING,
+  /// NOT_ASSESSING, ASSESSING, DECISION_TO_ISSUE, NOT_ISSUING, DRAFT_PLAN, CONSULTATION, FINAL_ISSUED,
+  /// APPEAL_FLAG, PAUSED, WITHDRAWN
+  status      String   @default("READINESS_DRAFT")
+  /// [{ status, at, byUserId, reason }]
+  historyJson Json?
+  /// U7: facts that trigger statutory advice: { hearing, vision, armedForces }
+  flagsJson   Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// T2: one assess, plan, do, review cycle of the graduated approach (APP-08).
+model GraduatedCycle {
+  id                String    @id @default(cuid())
+  pupilId           String
+  tenantId          String
+  cycleNumber       Int
+  startDate         DateTime
+  reviewDate        DateTime?
+  /// DRAFT or REVIEWED
+  status            String    @default("DRAFT")
+  needsSummary      String?
+  /// [{ name, score, date, by }]
+  assessmentsJson   Json?
+  outcomes          String?
+  /// [{ what, who, frequency, groupSize, weeks, cost }]
+  provisionJson     Json?
+  entryData         String?
+  exitData          String?
+  childView         String?
+  parentView        String?
+  reviewNotes       String?
+  /// CONTINUE | ADJUST | REQUEST_ASSESSMENT | STEP_DOWN
+  nextStep          String?
+  /// [{ userId, name, role, at, text }]: class teachers and TAs adding what they saw
+  contributionsJson Json?
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([pupilId])
+}
+
+/// T5: views given once and reused (APP-06 parent, APP-07 young person). The child's views reuse About Me.
+model FamilyView {
+  id           String   @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  /// PARENT | YOUNG_PERSON
+  kind         String
+  authorUserId String
+  authorLabel  String
+  /// { section id: text }
+  answersJson  Json
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  @@unique([pupilId, kind, authorUserId])
+}
+
+/// T7 to T15: a request for an EHC needs assessment, built in eSEND and sent to the LA.
+model AssessmentRequest {
+  id                     String    @id @default(cuid())
+  caseId                 String
+  pupilId                String
+  tenantId               String
+  /// R1 parent, R2 young person, R3 representative, R4 school or college, R5 early years, R9 detained
+  route                  String
+  /// DRAFT | SUBMITTED | WITHDRAWN
+  status                 String    @default("DRAFT")
+  requesterUserId        String
+  /// T9: the parent this was submitted for; they stay the rights-holder
+  onBehalfOfUserId       String?
+  /// R3: the authority (deputyship, LPA) and the evidence of it
+  authorityText          String?
+  /// { section id: text }
+  sectionsJson           Json?
+  /// [user ids] invited to write the request with the requester (INIT-07)
+  coAuthorIdsJson        Json?
+  /// T8 (R4, R5): was the family told, when, and their view: AGREES | DISAGREES | NOT_ASKED
+  familyInformed         Boolean?
+  familyInformedAt       DateTime?
+  familyView             String?
+  /// T11: requester's own ticks for evidence held outside eSEND: { item key: { status, owner, due, note } }
+  evidenceJson           Json?
+  laId                   String?
+  laName                 String?
+  /// X5 mode when submitted
+  laMode                 String?
+  /// T14: proof of submission
+  submittedAt            DateTime?
+  submittedById          String?
+  channel                String?
+  recipient              String?
+  reference              String?
+  deliveryNote           String?
+  acknowledgedAt         DateTime?
+  decisionDueBy          DateTime?
+  chasePromptedAt        DateTime?
+  week6PromptedAt        DateTime?
+  /// T18: other cases that look like the same child
+  possibleDuplicatesJson Json?
+  /// T20 (R8): a new request after a refusal links to the earlier one and says what is new
+  previousRequestId      String?
+  /// 360 feedback (video 11): when the people around the child were asked to send their evidence
+  contributorsNotifiedAt DateTime?
+  /// 360 feedback (video 11): the school's pre-submission checklist (from the EHC request guide):
+  /// { key: { done: boolean, by, at } }
+  preSubmitJson          Json?
+  /// T10 (R6): referral outcome as the referrer may see it: CONSIDERING | NOT_PROCEEDING | CONVERTED
+  referralOutcome        String?
+  /// T12: the LA directory entry the requester confirmed
+  laDirectoryId          String?
+  /// T7 (R7): PAPER when the council received the request on paper and entered it; the requester is then
+  /// named here (they may have no account) and the scan is kept as paperAttachmentId.
+  intake                 String?
+  requesterName          String?
+  paperAttachmentId      String?
+  /// DRAFT | SUBMITTED | DECIDED | WITHDRAWN (DECIDED once a refusal or decision letter closes it)
+  decidedAt              DateTime?
+  withdrawnAt            DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([pupilId])
+  @@index([status, submittedAt])
+}
+
+/// T3: a costed line of support for the provision map. Rates per role come from school settings.
+/// (Rows live in GraduatedCycle.provisionJson; costing fields: role, sessionsPerWeek, minutes, weeks, groupSize, externalCost.)
+
+/// T4: attainment, progress and attendance summary (APP-10). One per pupil, kept up to date.
+model AttainmentSummary {
+  id                    String    @id @default(cuid())
+  pupilId               String    @unique
+  tenantId              String
+  /// [{ subject, points: [{ date, value }], standardisedScore? }]
+  subjectsJson          Json?
+  attendancePercent     Float?
+  attendancePeriod      String?
+  /// W2: "MIS" when the last attendance figures came from the school's MIS link, otherwise entered by hand.
+  attendanceSource      String?
+  attendanceSyncedAt    DateTime?
+  unauthorisedAbsences  Int?
+  suspensions           Int?
+  exclusions            Int?
+  partTimeTimetable     Boolean   @default(false)
+  partTimeNote          String?
+  behaviourNote         String?
+  /// S4: only the safeguarding lead sees physical interventions
+  physicalInterventions String?
+  updatedById           String
+  updatedAt             DateTime  @updatedAt
+}
+
+/// T16: a letter from the LA, recorded by the requester (or the LA on eSEND), with the dates confirmed.
+model LaLetter {
+  id           String   @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  caseId       String
+  requestId    String?
+  /// ACKNOWLEDGEMENT | CONSIDERING | DECISION_ASSESS | DECISION_NOT_ASSESS | DECISION_ISSUE | DECISION_NOT_ISSUE | OTHER
+  kind         String
+  letterDate   DateTime
+  attachmentId String?
+  /// RECORDED_BY_FAMILY | RECORDED_BY_SCHOOL | LA_SCREEN; families see "reported by requester"
+  source       String
+  note         String?
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([pupilId])
+}
+
+/// T12: how to reach each English LA. Who maintains it is open (Q29); platform admins edit it for now.
+model LaDirectoryEntry {
+  id                   String    @id @default(cuid())
+  name                 String    @unique
+  /// The LA's organisation in eSEND, when it is on eSEND
+  organisationId       String?
+  /// PORTAL | SECURE_EMAIL | POST | API
+  intakeChannel        String
+  intakeEmail          String?
+  portalUrl            String?
+  postalAddress        String?
+  ownFormRequired      Boolean   @default(false)
+  ownFormUrl           String?
+  /// readiness item keys this LA expects (lib/request-rules.ts)
+  expectedEvidenceJson Json?
+  oapUrl               String?
+  sendiassName         String?
+  sendiassPhone        String?
+  sendiassUrl          String?
+  localOfferUrl        String?
+  frontDoorContact     String?
+  /// postcode districts it covers, for the suggestion (for example ["AB1", "AB2"])
+  postcodesJson        Json?
+  verifiedAt           DateTime?
+  ownerName            String?
+  updatedAt            DateTime  @updatedAt
+}
+
+/// T22 and U2: a link for one person, one task, expiring, opened with a one-time passcode sent by email.
+model SecureLink {
+  id            String    @id @default(cuid())
+  /// DOCUMENT (T22) | ADVICE (U2)
+  purpose       String
+  targetId      String
+  pupilId       String
+  tenantId      String
+  email         String
+  name          String
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  otpHash       String?
+  otpExpiresAt  DateTime?
+  otpAttempts   Int       @default(0)
+  verifiedUntil DateTime?
+  usedAt        DateTime?
+  revokedAt     DateTime?
+  createdById   String
+  createdAt     DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// T22: a named document asked of a named person.
+model DocumentRequest {
+  id             String    @id @default(cuid())
+  pupilId        String
+  tenantId       String
+  requestedById  String
+  recipientName  String
+  recipientEmail String
+  docType        String
+  message        String?
+  /// OPEN | RECEIVED | CANCELLED | EXPIRED
+  status         String    @default("OPEN")
+  attachmentId   String?
+  dueBy          DateTime?
+  createdAt      DateTime  @default(now())
+  receivedAt     DateTime?
+
+  @@index([pupilId])
+}
+
+/// U1: one piece of advice asked of one adviser for the assessment (APP-11 to APP-15, APP-21).
+model AdviceRequest {
+  id                String    @id @default(cuid())
+  caseId            String
+  pupilId           String
+  tenantId          String
+  requestId         String?
+  /// EDUCATIONAL | PSYCHOLOGICAL | HEALTH | SOCIAL_CARE | SPECIALIST | PFA | QTVI | QTOD | MOD | OTHER
+  adviceType        String
+  adviserUserId     String?
+  adviserName       String
+  adviserEmail      String?
+  serviceId         String?
+  requestedById     String
+  requestedAt       DateTime  @default(now())
+  dueBy             DateTime
+  /// REQUESTED | SUBMITTED | CHANGES_REQUESTED | CANCELLED | EXISTING_ACCEPTED | DECLINED
+  status            String    @default("REQUESTED")
+  /// U3: a recorded reason to keep this advice from the other advisers
+  holdReason        String?
+  /// U7: named by the family, with the outcome and reasons
+  familyNominated   Boolean   @default(false)
+  nominationOutcome String?
+  nominationReason  String?
+  /// U7: existing advice judged sufficient, with the agreement of adviser, LA and rights-holder
+  existingJson      Json?
+  changeRequestNote String?
+  /// U4: [{ kind: "W2" | "W4" | "W5" | "ESC5" | "ESC10", at }]
+  remindersJson     Json?
+  /// U5 and U6: the area's designated medical/clinical or social care officer signed it off.
+  signedOffAt       DateTime?
+  signedOffById     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([pupilId])
+  @@index([status, dueBy])
+}
+
+/// U3: each submitted version of advice, locked once submitted.
+model AdviceVersion {
+  id                String   @id @default(cuid())
+  adviceRequestId   String
+  pupilId           String
+  version           Int
+  /// { section id: text }
+  sectionsJson      Json
+  /// [{ text, tags: EDUCATION | HEALTH | CARE | PFA }]
+  outcomesJson      Json?
+  attachmentId      String?
+  submittedByUserId String?
+  submittedByName   String
+  submittedAt       DateTime @default(now())
+
+  @@unique([adviceRequestId, version])
+  @@index([pupilId])
+}
+
+/// U8: services, leads and named contacts per LA area, so requests reach the right place.
+model ServiceDirectoryEntry {
+  id           String   @id @default(cuid())
+  laId         String
+  name         String
+  /// EP | SALT | OT | PAEDIATRICS | CAMHS | SOCIAL_CARE | SENSORY | CAREERS | SCHOOL | OTHER
+  serviceType  String
+  leadName     String
+  leadEmail    String
+  /// [{ name, email }]: more than one, so nobody is a single point of failure
+  contactsJson Json?
+  area         String?
+  active       Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+/// U13: a person's access to one child through the case, with a scope and an end.
+model CaseLink {
+  id          String    @id @default(cuid())
+  caseId      String
+  pupilId     String
+  userId      String
+  /// ADVICE | PROVISION | READ
+  scope       String
+  startsAt    DateTime  @default(now())
+  endsAt      DateTime?
+  grantedById String
+  basis       String
+  endedAt     DateTime?
+  endedReason String?
+  /// Q9: last confirmed in a quarterly access review.
+  reviewedAt  DateTime?
+
+  @@index([pupilId, userId])
+}
+
+/// U12: chronology entries added by hand; the rest is built from the case.
+model ChronologyEntry {
+  id        String   @id @default(cuid())
+  pupilId   String
+  tenantId  String
+  date      DateTime
+  event     String
+  agency    String?
+  addedById String
+  createdAt DateTime @default(now())
+
+  @@index([pupilId])
+}
+
+/// Q12: time-limited emergency access. SAFEGUARDING: a named LA admin, 24 hours at most, reviewed within
+/// 2 working days. SUPPORT: supplier support, approved by the school, 4 hours at most. Read only.
+model BreakGlassAccess {
+  id           String    @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  userId       String
+  kind         String
+  reason       String
+  requestedAt  DateTime  @default(now())
+  approvedById String?
+  startsAt     DateTime?
+  endsAt       DateTime?
+  endedAt      DateTime?
+  reviewDueAt  DateTime?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewNote   String?
+
+  @@index([pupilId, userId])
+  @@index([tenantId])
+}
+
+/// Q17: data protection complaints to the controller (Data (Use and Access) Act 2025 s103, in force
+/// 19 June 2026): acknowledged within 30 days, investigated without undue delay, outcome told.
+model DataComplaint {
+  id             String    @id @default(cuid())
+  tenantId       String
+  pupilId        String?
+  raisedById     String
+  body           String
+  /// RECEIVED | ACKNOWLEDGED | RESPONDED | CLOSED
+  status         String    @default("RECEIVED")
+  ackDueAt       DateTime
+  acknowledgedAt DateTime?
+  outcome        String?
+  respondedAt    DateTime?
+  handledById    String?
+  createdAt      DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+/// Q5: a family asks for a change to who can see the plan; the decision is recorded and shown.
+model AccessChangeRequest {
+  id           String    @id @default(cuid())
+  pupilId      String
+  tenantId     String
+  raisedById   String
+  body         String
+  /// OPEN | AGREED | REFUSED
+  status       String    @default("OPEN")
+  decidedById  String?
+  decisionNote String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// Q14: a bulk export (whole-school export or another bulk download) needs a second person to approve.
+model ExportApproval {
+  id            String    @id @default(cuid())
+  tenantId      String
+  kind          String
+  requestedById String
+  reason        String
+  /// PENDING | APPROVED | REFUSED | USED
+  status        String    @default("PENDING")
+  decidedById   String?
+  decidedAt     DateTime?
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+/// O2 and O3: who is invited to a review, why, and when they were told. Required invitees follow the
+/// SEND Regulations 2014, regulation 20(1); the family can add others.
+model ReviewInvitation {
+  id                String    @id @default(cuid())
+  reviewPackId      String
+  pupilId           String
+  tenantId          String
+  /// PARENT | YOUNG_PERSON | LA_SEN | SETTING | HEALTH | SOCIAL_CARE | ADVISER | FAMILY_REQUESTED
+  category          String
+  name              String
+  userId            String?
+  email             String?
+  requestedByFamily Boolean   @default(false)
+  addedById         String
+  sentAt            DateTime?
+  lateReason        String?
+  /// O2: advance notice to health and other advisers (default 6 weeks before the meeting).
+  earlyNoticeSentAt DateTime?
+  /// 360 feedback (video 6): the legal duties are to invite and to seek advice, not to secure attendance, so
+  /// the three are tracked separately. Advice: NOT_REQUESTED | REQUESTED | RECEIVED | NIL_RETURN (asked, no
+  /// reply or nothing to add) | NOT_KNOWN (the service does not know the child). OVERDUE is worked out.
+  adviceStatus      String    @default("NOT_REQUESTED")
+  adviceRequestedAt DateTime?
+  adviceDueBy       DateTime?
+  adviceReceivedAt  DateTime?
+  adviceNote        String?
+  /// ATTENDED | SENT_APOLOGIES | DID_NOT_ATTEND, recorded after the meeting.
+  attendance        String?
+  createdAt         DateTime  @default(now())
+
+  @@index([reviewPackId])
+}
+
+/// O10: a request for an early (interim) review, and the council's decision.
+model EarlyReviewRequest {
+  id            String    @id @default(cuid())
+  pupilId       String
+  tenantId      String
+  requestedById String
+  requesterRole String
+  reason        String
+  /// OPEN | AGREED | REFUSED
+  status        String    @default("OPEN")
+  decidedById   String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  reviewPackId  String?
+  createdAt     DateTime  @default(now())
+
+  @@index([pupilId])
+}
+
+/// R3: a single record, or a whole case, hidden from one named person by the safeguarding lead or a
+/// cleared council user. The person is never told a hold exists.
+model RecordHold {
+  id               String    @id @default(cuid())
+  pupilId          String
+  tenantId         String
+  /// observation | report | delivery | comment | attachment | concern | CASE
+  entityType       String
+  entityId         String?
+  hiddenFromUserId String
+  reason           String
+  createdById      String
+  createdAt        DateTime  @default(now())
+  liftedAt         DateTime?
+  liftedById       String?
+
+  @@index([pupilId, hiddenFromUserId])
+}
+
+/// R7: each safeguarding sharing decision: what, with whom, who decided, why and on what lawful basis.
+model SafeguardingShare {
+  id          String   @id @default(cuid())
+  pupilId     String
+  tenantId    String
+  concernId   String?
+  sharedWith  String
+  what        String
+  decision    String
+  reason      String
+  lawfulBasis String
+  decidedById String
+  decidedAt   DateTime @default(now())
+
+  @@index([pupilId])
+}
+
+/// U11: an adviser or provider lets a colleague in the same service act for them for a set period.
+model Delegation {
+  id         String    @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  startsAt   DateTime
+  endsAt     DateTime
+  reason     String
+  createdAt  DateTime  @default(now())
+  endedAt    DateTime?
+
+  @@index([toUserId])
+}
+
+/// U10: a provider's own working notes. Only the author sees them until they share one item.
+model ProviderNote {
+  id                  String    @id @default(cuid())
+  pupilId             String
+  tenantId            String
+  authorId            String
+  body                String
+  createdAt           DateTime  @default(now())
+  sharedAt            DateTime?
+  sharedObservationId String?
+
+  @@index([pupilId, authorId])
+}
+
+/// L38: a SENCo or head lets one outside professional see the whole record of one child, with a reason.
+model FullRecordGrant {
+  id          String    @id @default(cuid())
+  pupilId     String
+  tenantId    String
+  userId      String
+  grantedById String
+  reason      String
+  createdAt   DateTime  @default(now())
+  endsAt      DateTime?
+  endedAt     DateTime?
+
+  @@index([pupilId, userId])
+}
+
+/// W1: single sign-on. One row per sign-in attempt (kind STATE: OIDC state, nonce and PKCE verifier) or per
+/// pending eSEND MFA step after the identity provider (kind MFA_TICKET). Looked up by hash, used once, 10 minutes.
+model SsoState {
+  id           String    @id @default(cuid())
+  kind         String
+  stateHash    String    @unique
+  providerId   String
+  nonce        String?
+  codeVerifier String?
+  next         String?
+  userId       String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+/// W2: one run of the MIS link for a school: what was read, matched and changed. No pupil data in the summary.
+model MisSyncRun {
+  id          String    @id @default(cuid())
+  tenantId    String
+  provider    String
+  startedById String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  /// RUNNING | OK | FAILED
+  status      String
+  summaryJson Json?
+  error       String?
+
+  @@index([tenantId, startedAt])
+}
+
+/// S3: a change to a school's statutory timescales is proposed, then signed off by a council admin who did not
+/// propose it, before it takes effect. Every proposal and decision is kept.
+model SettingChange {
+  id           String    @id @default(cuid())
+  tenantId     String
+  /// { key: new value } for timescale settings only
+  valuesJson   Json
+  /// { key: value before }
+  beforeJson   Json
+  reason       String
+  proposedById String
+  proposedAt   DateTime  @default(now())
+  /// PROPOSED | APPROVED | REJECTED | WITHDRAWN
+  status       String    @default("PROPOSED")
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+
+  @@index([tenantId, status])
+}
+
+/// 360 feedback (video 10): who outside the school or provider was told about a safeguarding concern.
+/// Only the school's safeguarding lead or headteacher (or a provider's Registered Care Manager) records these,
+/// because only they send anything outside. Each body has a date and reference, or the reason it was not told.
+model SafeguardingNotification {
+  id           String    @id @default(cuid())
+  concernId    String
+  pupilId      String
+  tenantId     String
+  /// The school or provider organisation that made the decision.
+  orgId        String
+  /// LA_CHILDRENS_SERVICES | LA_ADULT_SAFEGUARDING | LADO | CQC | POLICE | DBS | COMMISSIONER | FAMILY_ADVOCATE | OTHER
+  body         String
+  /// NOTIFIED | NOT_NOTIFIED
+  decision     String
+  notifiedAt   DateTime?
+  reference    String?
+  reason       String?
+  recordedById String
+  recordedAt   DateTime  @default(now())
+
+  @@index([concernId])
+  @@index([pupilId])
+}
+
+/// 360 feedback (video 1): a teaching assistant says which pupils they are supporting in a session. One TA can
+/// pick several pupils, including those of a colleague they are covering for; the pupil's timetable then shows
+/// who supported them.
+model SupportClaim {
+  id                String   @id @default(cuid())
+  tenantId          String
+  userId            String
+  pupilId           String
+  expectedSessionId String
+  /// Set when the TA picked the session while covering for this colleague.
+  coveringForUserId String?
+  createdAt         DateTime @default(now())
+
+  @@unique([expectedSessionId, userId])
+  @@index([userId, createdAt])
+  @@index([pupilId])
 }

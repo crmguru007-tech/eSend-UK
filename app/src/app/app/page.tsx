@@ -8,6 +8,8 @@ import { blockedPupilIds, dualPupilIds, listableTenantIds, listsWholeSchool } fr
 import { displayName } from "@/lib/pupils";
 import { PupilListMeta } from "@/components/pupils/PupilIdentity";
 import { TenantAdmin } from "@/components/admin/TenantAdmin";
+import { CouncilModes } from "@/components/admin/CouncilModes";
+import { LaDirectory } from "@/components/admin/Directories";
 import { Badge, Card, EmptyState, Stat } from "@/components/ui/primitives";
 
 export default async function AppHome() {
@@ -25,6 +27,8 @@ export default async function AppHome() {
           support tools only. Pupil records stay in school / LA workspaces.
         </Card>
         <TenantAdmin />
+        <CouncilModes />
+        <LaDirectory />
       </div>
     );
   }

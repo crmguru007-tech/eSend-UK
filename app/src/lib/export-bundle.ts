@@ -15,7 +15,7 @@ export const BUNDLE_FORMAT = "esend-record-bundle/1";
 const PUPIL_TABLES = [
   "ehcpVersion", "provisionItem", "outcome", "expectedSession", "deliveryRecord", "observation", "comment", "report",
   "concern", "actionItem", "pupilVoice", "aboutMeProfile", "consentRecord", "accessBlock", "pupilAssignment",
-  "parentPupilLink", "dualRegistration", "reviewPack", "planAmendmentDraft", "sarRequest", "attachment",
+  "parentPupilLink", "dualRegistration", "reviewPack", "reviewReportComment", "reviewQuestionnaire", "planAmendmentDraft", "amendmentResponse", "amendmentConsultation", "caseHold", "outcomeStep", "breakGlassAccess", "accessChangeRequest", "dataComplaint", "reviewInvitation", "earlyReviewRequest", "recordHold", "safeguardingShare", "providerNote", "fullRecordGrant", "sarRequest", "attachment", "councilEvent", "sendCase", "assessmentRequest", "graduatedCycle", "familyView", "attainmentSummary", "laLetter", "documentRequest", "adviceRequest", "adviceVersion", "caseLink", "chronologyEntry", "safeguardingNotification", "supportClaim",
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -33,13 +33,26 @@ function csv(rows: Row[]) {
   return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\r\n");
 }
 
-async function pupilFiles(pupilId: string, prefix: string, files: Record<string, Uint8Array>, people: Set<string>) {
-  const pupil = await prisma.pupil.findUniqueOrThrow({ where: { id: pupilId } });
+/** R2: restricted safeguarding content (S4), withheld from a transfer unless a safeguarding lead includes it with a reason. */
+export function isRestrictedRow(t: string, r: Row) {
+  if (r.sensitivity === "S4") return true;
+  // R3 and R7: holds and safeguarding sharing decisions are safeguarding records too.
+  if (t === "recordHold" || t === "safeguardingShare" || t === "safeguardingNotification") return true;
+  return t === "concern" && r.type === "SAFEGUARDING_ROUTE";
+}
+
+async function pupilFiles(pupilId: string, prefix: string, files: Record<string, Uint8Array>, people: Set<string>, opts: { withholdRestricted?: boolean; withheld?: Record<string, number> } = {}) {
+  const row = await prisma.pupil.findUniqueOrThrow({ where: { id: pupilId } });
+  // Q3: a restricted address goes with restricted content, so a transfer leaves it out unless included.
+  const pupil = opts.withholdRestricted && row.addressRestricted ? { ...row, address: row.address ? "Restricted address (withheld)" : null } : row;
+  if (opts.withheld && pupil !== row && row.address) opts.withheld.address = 1;
   files[`${prefix}pupil.json`] = strToU8(JSON.stringify(pupil, null, 2));
   const counts: Record<string, number> = {};
   const data: Record<string, Row[]> = {};
   for (const t of PUPIL_TABLES) {
-    const rows = await table(t).findMany({ where: { pupilId } });
+    const all = await table(t).findMany({ where: { pupilId } });
+    const rows = opts.withholdRestricted ? all.filter((r) => !isRestrictedRow(t, r)) : all;
+    if (opts.withheld && rows.length < all.length) opts.withheld[t] = all.length - rows.length;
     data[t] = rows;
     counts[t] = rows.length;
     if (!rows.length) continue;
@@ -81,6 +94,8 @@ async function finish(files: Record<string, Uint8Array>, people: Set<string>, me
       "files/ holds original plan documents and uploaded files. people.json names the staff and family members referred to by id.",
       "manifest.json lists every file with its SHA-256 so you can check nothing has changed.",
       "This contains special category personal data. Store and send it securely.",
+      "Confidential. Do not share it further without consent or a lawful reason.",
+      "Restricted safeguarding records are not included unless the manifest says so; ask the sending school's safeguarding lead.",
     ].join("\r\n")
   );
   const manifest = {
@@ -93,12 +108,17 @@ async function finish(files: Record<string, Uint8Array>, people: Set<string>, me
   return { zip: zipSync(files), manifest };
 }
 
-/** K10: one pupil, for the receiving school or LA. */
-export async function pupilBundle(pupilId: string) {
+/**
+ * K10: one pupil, for the receiving school or LA. Restricted safeguarding content (S4) is left out and
+ * counted in the manifest (R2), unless `includeRestricted` names the safeguarding lead and their reason;
+ * safeguarding files normally travel DSL to DSL by the safeguarding route.
+ */
+export async function pupilBundle(pupilId: string, opts: { includeRestricted?: { byUserId: string; reason: string } } = {}) {
   const files: Record<string, Uint8Array> = {};
   const people = new Set<string>();
-  const counts = await pupilFiles(pupilId, "", files, people);
-  return finish(files, people, { scope: "PUPIL_TRANSFER", counts });
+  const withheld: Record<string, number> = {};
+  const counts = await pupilFiles(pupilId, "", files, people, { withholdRestricted: !opts.includeRestricted, withheld });
+  return finish(files, people, { scope: "PUPIL_TRANSFER", counts, restricted: opts.includeRestricted ? { included: true, ...opts.includeRestricted } : { included: false, withheld } });
 }
 
 /** K11: everything a school holds, one folder per pupil, plus its staff list. */

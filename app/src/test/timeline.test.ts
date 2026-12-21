@@ -60,7 +60,13 @@ describe("evidence timeline (G1)", () => {
     expect(await ids(await get(u.taA))).toContain("o1"); // author
   });
 
-  it("shows families only published delivery and approved parent-facing notes", async () => {
+  it("shows families only published delivery and approved parent-facing notes, never a TA's own words", async () => {
+    // 360 feedback (video 3): a TA's note stays between the TA and the SENCo, even once approved.
+    expect(await ids(await get(u.parentA))).toEqual(["d1"]);
+    const d1 = (await (await get(u.parentA)).json()).items[0];
+    expect(d1.summary).not.toContain("phonics");
+    db.observation.rows.find((o) => o.id === "o2")!.authorId = "sencoA";
+    db.observation.rows.find((o) => o.id === "o2")!.authorRole = "SENCO";
     expect(await ids(await get(u.parentA))).toEqual(["o2", "d1"]);
   });
 

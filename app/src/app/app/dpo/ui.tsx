@@ -1,5 +1,6 @@
 "use client";
 
+import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 
@@ -54,6 +55,7 @@ export function Sars() {
             </span>
             <span className="flex items-center gap-2">
               <Badge tone={r.status === "RELEASED" ? "ok" : new Date(r.dueAt) < new Date() ? "danger" : "warn"}>{r.status === "RELEASED" ? "released" : `respond by ${d(r.dueAt)}`}</Badge>
+              <WhyDue rule="SAR" />
               {r.status === "OPEN" && (
                 <button className="text-xs underline" onClick={() => setOpen(open === r.id ? null : r.id)}>
                   {open === r.id ? "Close" : "Review and redact"}
@@ -320,7 +322,7 @@ export function RetentionReview({ isHead = false }: { isHead?: boolean }) {
           <h3 className="font-medium">End of contract</h3>
           <p className="text-[var(--ink-muted)]">Download everything first. Deleting everything then needs a second person to approve, and closes every account.</p>
           <div className="flex flex-wrap gap-2">
-            <a className="underline" href="/api/school/export">Download all school records</a>
+            <span className="text-[var(--ink-muted)]">Ask for the export under Bulk exports first.</span>
             <Button size="sm" variant="secondary" onClick={() => confirm("Propose deleting every record this school holds?") && void act({ action: "propose", scope: "CONTRACT_END", reason: "End of contract" }, "Proposed. Another person must approve it.")}>
               Propose deleting everything
             </Button>

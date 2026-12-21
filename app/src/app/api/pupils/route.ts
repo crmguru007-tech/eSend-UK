@@ -4,6 +4,8 @@ import { getSessionUser } from "@/lib/auth";
 import { canManagePupils } from "@/lib/rbac";
 import { createPupil } from "@/lib/pupils";
 import { prisma } from "@/lib/db";
+import { viewerFor } from "@/lib/sensitivity-server";
+import { withoutHiddenAddress } from "@/lib/pupil-address";
 import { blockedPupilIds, dualPupilIds, listableTenantIds, listsWholeSchool } from "@/lib/authz";
 
 /** List pupils for current tenant (or assigned-only for TA/Teacher). */
@@ -26,7 +28,8 @@ export async function GET() {
       orderBy: { pupil: { legalName: "asc" } },
     });
     const blocked = new Set(await blockedPupilIds(user.id));
-    return NextResponse.json({ pupils: assigns.map((a) => a.pupil).filter((p) => !blocked.has(p.id)) });
+    const v = await viewerFor(user);
+    return NextResponse.json({ pupils: assigns.map((a) => a.pupil).filter((p) => !blocked.has(p.id)).map((p) => withoutHiddenAddress(v, p)) });
   }
   if (!user.organisationId) {
     return NextResponse.json({ error: "NO_TENANT" }, { status: 400 });
@@ -42,7 +45,8 @@ export async function GET() {
   });
   const dualIds = (await dualPupilIds(user)).filter((id) => !blocked.includes(id));
   const dual = dualIds.length ? await prisma.pupil.findMany({ where: { id: { in: dualIds }, status: "ACTIVE" } }) : [];
-  const pupils = [...own, ...dual.map((p) => ({ ...p, dualRegistered: true }))];
+  const v = await viewerFor(user);
+  const pupils = [...own, ...dual.map((p) => ({ ...p, dualRegistered: true }))].map((p) => withoutHiddenAddress(v, p));
   return NextResponse.json({ pupils });
 }
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui/primitives";
+import { ContactPreferences } from "@/components/session/ContactPreferences";
 
 type Alert = { id: string; title: string; link: string; createdAt: string; readAt: string | null };
 
@@ -55,6 +56,8 @@ export function Alerts() {
         )}
       </section>
       <section className="space-y-2">
+        <h2 className="font-display text-lg font-semibold">How and when we contact you</h2>
+        <ContactPreferences />
         <h2 className="font-display text-lg font-semibold">Which alerts you get</h2>
         <Card className="space-y-2 p-4 text-sm">
           {Object.entries(labels).map(([k, label]) => (

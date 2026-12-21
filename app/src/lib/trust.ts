@@ -1,3 +1,4 @@
+import { CONFIDENTIAL_FOOTER } from "./review-export";
 import { prisma } from "./db";
 import { writeAudit } from "./audit";
 import type { Role } from "@prisma/client";
@@ -27,6 +28,7 @@ export async function raiseConcern(params: {
       ackDueAt: addDays(new Date(), settings.concernAckDays),
       respondDueAt: addDays(new Date(), settings.concernRespondDays),
       status: "RAISED",
+      sensitivity: params.type === "SAFEGUARDING_ROUTE" ? "S4" : "S1",
     },
   });
   await writeAudit({
@@ -55,6 +57,27 @@ export async function escalateConcern(concernId: string, actorId: string, actorR
   return updated;
 }
 
+async function sarExtras(pupilId: string) {
+  const packs = await prisma.reviewPack.findMany({ where: { pupilId } });
+  const [requests, contributions, advice, voices, views] = await Promise.all([
+    prisma.assessmentRequest.findMany({ where: { pupilId } }),
+    packs.length ? prisma.reviewContribution.findMany({ where: { reviewPackId: { in: packs.map((p) => p.id) } } }) : [],
+    prisma.adviceVersion.findMany({ where: { pupilId } }),
+    prisma.pupilVoice.findMany({ where: { pupilId } }),
+    prisma.auditEvent.findMany({ where: { entityId: pupilId, action: "PUPIL_RECORD_VIEWED" } }),
+  ]);
+  return {
+    assessmentRequests: requests,
+    reviewPacks: packs,
+    reviewContributions: contributions,
+    advice,
+    pupilViews: voices,
+    accessLog: views.map((v) => ({ at: v.createdAt, role: v.actorRole })),
+    // U10: private provider notes are still personal data about the child; the DPO redacts as needed.
+    providerNotes: await prisma.providerNote.findMany({ where: { pupilId } }),
+  };
+}
+
 export async function compileSar(pupilId: string) {
   const [pupil, plans, deliveries, observations, comments, reports, audit] = await Promise.all([
     prisma.pupil.findUniqueOrThrow({ where: { id: pupilId } }),
@@ -77,7 +100,10 @@ export async function compileSar(pupilId: string) {
     comments,
     reports,
     audit,
+    // Q22: drafts, review contributions, advice and the access log are part of the record too.
+    ...(await sarExtras(pupilId)),
     redactionNote: "Third-party content must be reviewed before disclosure (DP-05).",
+    confidentiality: CONFIDENTIAL_FOOTER,
     generatedAt: new Date().toISOString(),
   };
 }
@@ -88,6 +114,8 @@ export async function recordConsent(params: {
   purpose: string;
   granted: boolean;
   recordedById: string;
+  method?: string | null;
+  evidenceNote?: string | null;
 }) {
   return prisma.consentRecord.create({
     data: {

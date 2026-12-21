@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requireOutcomeAccess, withAuthz } from "@/lib/authz";
 import { writeAudit } from "@/lib/audit";
+import { PFA_TAGS } from "@/lib/outcome-progress";
 
 const TEXT_FIELDS = ["baseline", "target", "measureMethod", "evidenceRequired"] as const;
 
@@ -30,7 +31,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         data.reviewDate = d;
       }
     }
-    const outcome = await prisma.outcome.update({ where: { id }, data });
+    // N13: preparing-for-adulthood tags (school metadata).
+    let tags: string[] | undefined;
+    if (body.pfaTags !== undefined) {
+      if (!Array.isArray(body.pfaTags) || body.pfaTags.some((t: unknown) => !(PFA_TAGS as readonly string[]).includes(String(t)))) throw new AuthzError("INVALID_TAG", 400);
+      tags = [...new Set(body.pfaTags as string[])];
+    }
+    const outcome = await prisma.outcome.update({ where: { id }, data: { ...data, ...(tags ? { pfaTagsJson: tags } : {}) } });
     await writeAudit({
       tenantId: pupil.tenantId,
       actorId: user.id,
@@ -39,7 +46,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       entityType: "Outcome",
       entityId: id,
       before: Object.fromEntries(Object.keys(data).map((k) => [k, (before as Record<string, unknown>)[k] ?? null])),
-      after: data,
+      after: { ...data, ...(tags ? { pfaTags: tags } : {}) },
     });
     return NextResponse.json({ outcome });
   });

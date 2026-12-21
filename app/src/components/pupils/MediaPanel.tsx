@@ -4,15 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 
 type Consent = { purpose: string; label: string; granted: boolean | null; at: string | null };
+export type PlanLink = { kind: "outcome" | "provision"; id: string; label: string };
 type Media = { id: string; filename: string; caption: string | null; createdAt: string };
 
 /** K7: the family's consent for photos and work samples, and the media kept under it. */
-export function MediaPanel({ pupilId, canUpload }: { pupilId: string; canUpload: boolean }) {
+export function MediaPanel({ pupilId, canUpload, links = [] }: { pupilId: string; canUpload: boolean; links?: PlanLink[] }) {
   const [consents, setConsents] = useState<Consent[]>([]);
   const [canChange, setCanChange] = useState(false);
   const [media, setMedia] = useState<Media[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [caption, setCaption] = useState("");
+  const [linkId, setLinkId] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const load = useCallback(async () => {
     const [c, m] = await Promise.all([fetch(`/api/pupils/${pupilId}/consent`), fetch(`/api/attachments?pupilId=${pupilId}&kind=MEDIA`)]);
@@ -69,6 +71,16 @@ export function MediaPanel({ pupilId, canUpload }: { pupilId: string; canUpload:
           <div className="flex flex-wrap items-center gap-2">
             <input type="file" accept=".png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             <input className="rounded-md border border-[var(--line)] px-2 py-1" placeholder="Caption (optional)" value={caption} onChange={(e) => setCaption(e.target.value)} />
+{links.length > 0 && (
+            <select className="rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm" value={linkId} onChange={(e) => setLinkId(e.target.value)} aria-label="Linked to">
+              <option value="">Not linked to the plan</option>
+              {links.map((l) => (
+                <option key={l.id} value={l.id}>
+                  Shows progress on {l.label}
+                </option>
+              ))}
+            </select>
+          )}
             <Button
               size="sm"
               disabled={!file}
@@ -78,11 +90,14 @@ export function MediaPanel({ pupilId, canUpload }: { pupilId: string; canUpload:
                 fd.append("kind", "MEDIA");
                 fd.append("pupilId", pupilId);
                 fd.append("caption", caption);
+                const l = links.find((x) => x.id === linkId);
+                if (l) fd.append(l.kind === "outcome" ? "outcomeIds" : "provisionIds", l.id);
                 const r = await fetch("/api/attachments", { method: "POST", body: fd });
                 const d = await r.json().catch(() => ({}));
                 setMsg(r.ok ? "Added." : `Not added: ${String(d.error ?? r.status).replace(/_/g, " ").toLowerCase()}`);
                 setFile(null);
                 setCaption("");
+                setLinkId("");
                 void load();
               }}
             >

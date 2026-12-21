@@ -1,3 +1,4 @@
+import { inheritedExceptions } from "./calendar";
 import { addDays, setHours, setMinutes, startOfDay, isBefore, isAfter } from "date-fns";
 import { prisma } from "./db";
 
@@ -28,8 +29,10 @@ export async function regenerateExpectedSessions(params: {
       date: { gte: params.from, lte: params.to },
     },
   });
+  // S4: the LA's bank holidays and term holidays apply too.
+  const inherited = await inheritedExceptions(item.tenantId, { from: params.from, to: params.to });
   const exceptionDates = new Set(
-    exceptions.map((e) => startOfDay(e.date).toISOString())
+    [...exceptions, ...inherited].map((e) => startOfDay(e.date).toISOString())
   );
 
   // Do not rewrite past logged sessions — only create future/missing expected rows

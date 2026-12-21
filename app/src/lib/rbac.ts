@@ -6,11 +6,17 @@ export function canAmendPlan(role: Role) {
   return LA_AMEND_ROLES.includes(role);
 }
 
+/**
+ * Roles that can ever load a plan. 360 feedback (video 2): plans can come in several ways (the SENCo, a school
+ * administrator, the headteacher, or the council sending it straight in), and each school chooses which of
+ * these it uses in its settings (see planLoaderAllowed in authz.ts).
+ */
 export function canImportPlan(role: Role) {
   return (
     canAmendPlan(role) ||
     role === "SENCO" ||
-    role === "SCHOOL_ADMIN"
+    role === "SCHOOL_ADMIN" ||
+    role === "HEADTEACHER"
   );
 }
 

@@ -1,3 +1,4 @@
+import { hasRecentAuth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { canManagePupils } from "@/lib/rbac";
@@ -48,6 +49,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
+  if (!hasRecentAuth(user)) return NextResponse.json({ error: "REAUTH_REQUIRED" }, { status: 401 });
   if (!canManagePupils(user.role)) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }

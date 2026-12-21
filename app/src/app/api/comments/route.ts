@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireFamilyWrite, requirePupilAccess, withAuthz } from "@/lib/authz";
 import { isParentPool } from "@/lib/rbac";
 import { cleanAudience, cleanText } from "@/lib/input";
+import { defaultSensitivity } from "@/lib/sensitivity";
 
 export async function POST(req: Request) {
   const user = await getSessionUser();
@@ -30,6 +31,8 @@ export async function POST(req: Request) {
         pupilId: pupil.id,
         tenantId: pupil.tenantId,
         approvalStatus: family ? "SUBMITTED" : "APPROVED",
+        // Q1: a health or social care professional's comment carries their class.
+        sensitivity: defaultSensitivity(user.role, "observation"),
       },
     });
     if (family) await notifyApprovers(pupil.tenantId, pupil.id);

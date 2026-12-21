@@ -145,7 +145,7 @@ export async function endExpiredCovers(now = new Date()) {
 export async function reassignWork(actor: SessionUser, fromUserId: string, toUserId: string) {
   const items = await prisma.provisionItem.findMany({ where: { assigneeUserId: fromUserId, tenantId: actor.organisationId ?? "" } });
   if (items.length) {
-    await prisma.provisionItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { assigneeUserId: toUserId } });
+    await prisma.provisionItem.updateMany({ where: { id: { in: items.map((i) => i.id) } }, data: { assigneeUserId: toUserId, staffingFlagAt: null, staffingFlagReason: null } });
   }
   const assignments = await prisma.pupilAssignment.findMany({ where: { userId: fromUserId, active: true } });
   const schoolPupils = new Set(

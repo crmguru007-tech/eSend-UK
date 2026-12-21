@@ -1,5 +1,8 @@
+import { officialPlanLine } from "./plan-banner";
+import { PFA_LABELS } from "./outcome-progress-labels";
 import { strToU8, zipSync } from "fflate";
 import { ratingLabel } from "./ratings";
+import { DECISION_RIGHTS, OUTCOME_PROGRESS, PROVISION_EFFECTIVE, RECOMMENDATION_LABELS, type MeetingRecord, type Recommendation } from "./review-rules";
 
 /**
  * I5: the circulated (frozen) review pack as a Word document and as an accessible web page that can be
@@ -7,22 +10,25 @@ import { ratingLabel } from "./ratings";
  * content comes only from the frozen snapshot, so every copy matches what was circulated.
  * Accessibility: real headings in order, a document language, table header rows that repeat, no text in images.
  */
-type Block = { h: 1 | 2 | 3; text: string } | { p: string } | { table: { headers: string[]; rows: string[][] } };
+export type Block = { h: 1 | 2 | 3; text: string } | { p: string } | { table: { headers: string[]; rows: string[][] } };
 
 type Snapshot = {
   pupil?: { name?: string; yearGroup?: string | null };
-  plan?: { version?: number; issueDate?: string | null } | null;
+  plan?: { version?: number; issueDate?: string | null; localAuthority?: string | null } | null;
+  pfaDue?: boolean;
   meetingDate?: string | null;
   frozenAt?: string;
   label?: string;
   aboutMe?: string | null;
-  provision?: { ref: string; wording: string; frequency: string | null; delivered: number; notDelivered: number; reasons: string[] }[];
-  outcomes?: { ref: string; wording: string; baseline: string | null; target: string | null; latestRating: string | null }[];
+  provision?: { ref: string; wording: string; frequency: string | null; delivered: number; notDelivered: number; reasons: string[]; rateText?: string | null; gapGroups?: string[] }[];
+  outcomes?: { ref: string; wording: string; baseline: string | null; target: string | null; latestRating: string | null; childViews?: { at: string; body: string; helpedBy: string | null }[]; pfaTags?: string[] }[];
   observations?: { at: string; body: string }[];
   pupilVoice?: { at: string; body: string; method?: string; helpedBy?: string | null }[];
   contributions?: { from: string; kind: string; receivedAt: string | null; body: string | null }[];
   outstanding?: string[];
   unrecordedSessions?: number;
+  attendance?: { percent: number; period: string; source: string } | null;
+  questionnaires?: { title: string; from: string; returnedAt: string | null; helpedBy: string | null; childAgrees?: boolean | null; lines: string[] }[];
 };
 
 const day = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not set");
@@ -31,6 +37,7 @@ export function packBlocks(s: Snapshot): Block[] {
   const b: Block[] = [{ h: 1, text: `Annual review pack: ${s.pupil?.name ?? "pupil"}` }];
   b.push({ p: `Year group: ${s.pupil?.yearGroup ?? "not recorded"}. Review meeting: ${day(s.meetingDate)}. Plan version ${s.plan?.version ?? "unknown"}, issued ${day(s.plan?.issueDate)}.` });
   b.push({ p: `Circulated ${day(s.frozenAt)}. ${s.label ?? ""}`.trim() });
+  if (s.plan?.version) b.push({ p: `${officialPlanLine({ versionNumber: s.plan.version, issueDate: s.plan.issueDate, localAuthority: s.plan.localAuthority })} Sections B, F and I are legally binding.` });
   if (s.aboutMe) b.push({ h: 2, text: "About me" }, { p: s.aboutMe });
   if (s.pupilVoice?.length) {
     b.push({ h: 2, text: "My views" });
@@ -39,11 +46,19 @@ export function packBlocks(s: Snapshot): Block[] {
   b.push({ h: 2, text: "Provision and how much was delivered" });
   b.push({
     table: {
-      headers: ["Ref", "Provision as written", "How often", "Delivered", "Not delivered", "Reasons"],
-      rows: (s.provision ?? []).map((p) => [p.ref, p.wording, p.frequency ?? "", String(p.delivered), String(p.notDelivered), p.reasons.join("; ")]),
+      headers: ["Ref", "Provision as written", "How often", "Delivered against expected", "Reasons for the rest"],
+      rows: (s.provision ?? []).map((p) => [
+        p.ref,
+        p.wording,
+        p.frequency ?? "",
+        p.rateText ?? `${p.delivered} delivered, ${p.notDelivered} not delivered`,
+        (p.gapGroups?.length ? p.gapGroups : p.reasons).join("; "),
+      ]),
     },
   });
   if (s.unrecordedSessions) b.push({ p: `${s.unrecordedSessions} expected sessions have no record.` });
+  b.push({ h: 2, text: "Attendance" });
+  b.push({ p: s.attendance ? `${s.attendance.percent}% attendance, ${s.attendance.period} (${s.attendance.source}).` : "Attendance was not entered before the pack was circulated." });
   b.push({ h: 2, text: "Outcomes and progress" });
   b.push({
     table: {
@@ -51,14 +66,83 @@ export function packBlocks(s: Snapshot): Block[] {
       rows: (s.outcomes ?? []).map((o) => [o.ref, o.wording, o.baseline ?? "", o.target ?? "", o.latestRating ? ratingLabel(o.latestRating) : "not yet rated"]),
     },
   });
+  const views = (s.outcomes ?? []).filter((o) => o.childViews?.length);
+  if (views.length) {
+    b.push({ h: 3, text: "What I think about my progress" });
+    for (const o of views) for (const v of o.childViews ?? []) b.push({ p: `${o.ref}, ${day(v.at)}${v.helpedBy ? ` (with help from ${v.helpedBy})` : ""}: ${v.body}` });
+  }
+  if (s.pfaDue) {
+    b.push({ h: 3, text: "Preparing for adulthood" });
+    for (const [tag, label] of Object.entries(PFA_LABELS)) {
+      const mine = (s.outcomes ?? []).filter((o) => o.pfaTags?.includes(tag));
+      b.push({ p: `${label}: ${mine.length ? mine.map((o) => o.ref).join(", ") : "no outcomes yet. The review should discuss this area."}` });
+    }
+    const untagged = (s.outcomes ?? []).filter((o) => !o.pfaTags?.length);
+    if (untagged.length) b.push({ p: `Not yet linked to a preparing-for-adulthood area: ${untagged.map((o) => o.ref).join(", ")}.` });
+  }
   if (s.observations?.length) {
     b.push({ h: 2, text: "Approved observations" });
     for (const o of s.observations) b.push({ p: `${day(o.at)}: ${o.body}` });
+  }
+  if (s.questionnaires?.length) {
+    b.push({ h: 2, text: "Questionnaires" });
+    for (const q of s.questionnaires) {
+      b.push({ h: 3, text: `${q.title}: ${q.from}` });
+      if (!q.lines.length) b.push({ p: "Not returned before the pack was circulated." });
+      else {
+        if (q.helpedBy) b.push({ p: `Completed with help from ${q.helpedBy}${q.childAgrees === false ? "; the child did not agree it says what they meant" : q.childAgrees ? "; the child agreed it says what they meant" : ""}.` });
+        b.push({ p: q.lines.join("\n") });
+      }
+    }
   }
   b.push({ h: 2, text: "Contributions" });
   if (!s.contributions?.length) b.push({ p: "No contributions were received before the pack was circulated." });
   for (const c of s.contributions ?? []) b.push({ h: 3, text: `${c.from} (received ${day(c.receivedAt)})` }, { p: c.body ?? "" });
   if (s.outstanding?.length) b.push({ p: `Not received when circulated: ${s.outstanding.join(", ")}.` });
+  b.push({ p: CONFIDENTIAL_FOOTER });
+  return b;
+}
+
+/** Q7: every export of the plan, the pack or the report carries this. */
+export const CONFIDENTIAL_FOOTER =
+  "Confidential. This document contains personal information about a child or young person. Do not share it further without consent or a lawful reason.";
+
+/**
+ * O7: the review report, from the meeting record (MGT-03 order). Delivery figures come from the circulated
+ * pack when there is one, so the report and the pack agree.
+ */
+export function reportBlocks(
+  r: MeetingRecord,
+  ctx: { pupilName: string; yearGroup: string | null; planVersion: number | null; snapshot?: Snapshot | null; adviceReceived: { from: string; receivedAt: string | null }[]; decision?: { decision: string; at: string | null; note: string | null } | null }
+): Block[] {
+  const b: Block[] = [{ h: 1, text: `Annual review report: ${ctx.pupilName}` }];
+  b.push({ p: `Year group: ${ctx.yearGroup ?? "not recorded"}. Meeting held ${day(r.heldAt)}. Plan version ${ctx.planVersion ?? "unknown"}.` });
+  b.push({ p: "This report records the annual review meeting. The local authority decides whether to maintain, amend or cease the plan." });
+  b.push({ h: 2, text: "Who took part" }, { p: `Attended: ${r.attendees.join(", ")}.` });
+  if (r.invitedAbsent.length) b.push({ p: `Invited but did not attend: ${r.invitedAbsent.join(", ")}.` });
+  b.push({ h: 2, text: "Advice and information received" });
+  b.push({ p: ctx.adviceReceived.length ? ctx.adviceReceived.map((a) => `${a.from} (${day(a.receivedAt)})`).join("; ") : "None received before the meeting." });
+  b.push({ h: 2, text: "The child or young person's views" }, { p: `How they took part: ${r.childParticipation}` });
+  if (r.childViews) b.push({ p: r.childViews });
+  b.push({ h: 2, text: "The parents' or carers' views" }, { p: r.parentViews || "Not recorded." });
+  b.push({ h: 2, text: "Progress towards outcomes" });
+  b.push({ table: { headers: ["Ref", "Outcome", "Decision", "Notes"], rows: r.outcomes.map((o) => [o.ref, o.wording, OUTCOME_PROGRESS[o.progress], o.note]) } });
+  b.push({ h: 2, text: "Provision delivered and whether it was effective" });
+  const rate = new Map((ctx.snapshot?.provision ?? []).map((p) => [p.ref, p.rateText ?? `${p.delivered} delivered`]));
+  b.push({ table: { headers: ["Ref", "Provision", "Delivered against expected", "Effective?", "Notes"], rows: r.provision.map((p) => [p.ref, p.wording, rate.get(p.ref) ?? "", PROVISION_EFFECTIVE[p.effective], p.note]) } });
+  if (ctx.snapshot?.attendance) b.push({ h: 2, text: "Attendance" }, { p: `${ctx.snapshot.attendance.percent}% attendance, ${ctx.snapshot.attendance.period} (${ctx.snapshot.attendance.source}).` });
+  if (r.pfaDiscussion) b.push({ h: 2, text: "Preparing for adulthood" }, { p: r.pfaDiscussion });
+  b.push({ h: 2, text: "Recommendation" }, { p: RECOMMENDATION_LABELS[r.recommendation] });
+  if (r.amendments.length) {
+    b.push({ table: { headers: ["Section", "Proposed change", "Reason", "Evidence"], rows: r.amendments.map((a) => [a.section, a.proposed, a.reason, a.evidence]) } });
+  }
+  if (r.ceaseReasons) b.push({ p: `Reasons: ${r.ceaseReasons}` });
+  if (ctx.decision) {
+    const d = ctx.decision.decision as Recommendation;
+    b.push({ h: 2, text: "Local authority decision" }, { p: `${RECOMMENDATION_LABELS[d] ?? d}, recorded ${day(ctx.decision.at)}.${ctx.decision.note ? ` ${ctx.decision.note}` : ""}` });
+    if (DECISION_RIGHTS[d]) b.push({ p: DECISION_RIGHTS[d] });
+  }
+  b.push({ p: CONFIDENTIAL_FOOTER });
   return b;
 }
 

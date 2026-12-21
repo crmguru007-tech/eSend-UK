@@ -2,9 +2,17 @@ import type { Role } from "@prisma/client";
 import { canApprove, canManagePupils, isParentPool } from "./rbac";
 
 /** Roles that record INSET days, trips and closures (C4). */
-export const CALENDAR_ROLES: string[] = ["SCHOOL_ADMIN", "SENCO", "HEADTEACHER"];
+/** U5, U6, U11: council, health and care staff (designated officers and acting for a colleague). */
+export const AREA_ROLES: string[] = ["LA_USER", "LA_ADMIN", "HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL", "OTHER_PROVIDER"];
+export const CALENDAR_ROLES: string[] = ["SCHOOL_ADMIN", "SENCO", "HEADTEACHER", "LA_ADMIN"];
 
-/** Roles that see the school's escalations (F3). */
+/** Roles that see the annual review tracker (O1). */
+export const REVIEW_TRACKER_ROLES: string[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "LA_USER", "LA_ADMIN"];
+
+/**
+ * Roles that see the school's escalations (F3). 360 feedback (video 7): the SLT lead for SEND also does,
+ * whatever their role (passed as a flag, since it is a designation and not a role).
+ */
 export const OVERSIGHT_ROLES: string[] = ["HEADTEACHER", "SENCO"];
 
 export type NavItem = {
@@ -14,7 +22,7 @@ export type NavItem = {
 };
 
 /** Production nav matrix — only show what the role is allowed to operate. */
-export function navForRole(role: Role | string | undefined | null): NavItem[] {
+export function navForRole(role: Role | string | undefined | null, flags: { sltSendLead?: boolean } = {}): NavItem[] {
   if (!role) return [];
   if (isParentPool(role as Role)) {
     return [
@@ -23,6 +31,7 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
         label: "Family",
         match: (p) => p.startsWith("/app/parent"),
       },
+      { href: "/app/privacy", label: "Your data", match: (p) => p.startsWith("/app/privacy") },
       { href: "/app/alerts", label: "Alerts", match: (p) => p.startsWith("/app/alerts") },
     ];
   }
@@ -74,7 +83,11 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     });
   }
 
-  if (OVERSIGHT_ROLES.includes(role)) {
+  if (REVIEW_TRACKER_ROLES.includes(role)) {
+    items.push({ href: "/app/reviews", label: "Reviews", match: (p) => p.startsWith("/app/reviews") });
+  }
+
+  if (OVERSIGHT_ROLES.includes(role) || flags.sltSendLead) {
     items.push({
       href: "/app/oversight",
       label: "Escalations",
@@ -102,10 +115,17 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     items.push({ href: "/app/setup", label: "Set-up", match: (p) => p.startsWith("/app/setup") });
   }
   if (role === "HEADTEACHER" || role === "LA_ADMIN") {
-    items.push({ href: "/app/settings", label: "Settings", match: (p) => p.startsWith("/app/settings") });
+    items.push({ href: "/app/settings", label: "Settings", match: (p) => p.startsWith("/app/settings") && !p.startsWith("/app/settings/access-review") });
+    items.push({ href: "/app/settings/access-review", label: "Access review", match: (p) => p.startsWith("/app/settings/access-review") });
   }
   if (role === "DPO" || role === "HEADTEACHER") {
     items.push({ href: "/app/dpo", label: "Data protection", match: (p) => p.startsWith("/app/dpo") });
+  }
+  if (AREA_ROLES.includes(role)) {
+    items.push({ href: "/app/area", label: "Area and cover", match: (p) => p.startsWith("/app/area") });
+  }
+  if (["DPO", "HEADTEACHER", "LA_ADMIN", "SENCO"].includes(role)) {
+    items.push({ href: "/app/compliance", label: "Timescales", match: (p) => p.startsWith("/app/compliance") });
   }
 
   items.push({
@@ -113,6 +133,7 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     label: "Alerts",
     match: (p) => p.startsWith("/app/alerts"),
   });
+  items.push({ href: "/app/help", label: "Help", match: (p) => p.startsWith("/app/help") });
 
   return items;
 }
@@ -145,8 +166,14 @@ export function canAccessPath(role: Role | string, pathname: string): boolean {
   if (pathname.startsWith("/app/staff")) {
     return canManagePupils(role as Role);
   }
+  if (pathname.startsWith("/app/reviews")) {
+    return REVIEW_TRACKER_ROLES.includes(role);
+  }
   if (pathname.startsWith("/app/oversight")) {
     return OVERSIGHT_ROLES.includes(role);
+  }
+  if (pathname.startsWith("/app/area")) {
+    return AREA_ROLES.includes(role);
   }
   if (pathname.startsWith("/app/calendar")) {
     return CALENDAR_ROLES.includes(role);
@@ -158,7 +185,8 @@ export function canAccessPath(role: Role | string, pathname: string): boolean {
     return canManagePupils(role as Role);
   }
   if (pathname.startsWith("/app/pupils")) {
-    if (role === "SYSTEM_ADMIN") return false;
+    // Q12: support staff reach a record only through an approved, time-limited grant; the page checks it.
+    if (role === "SYSTEM_ADMIN") return true;
     if (isParentPool(role as Role)) return true;
     return [
       "SENCO",
