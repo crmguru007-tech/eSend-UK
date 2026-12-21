@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { addDays, addYears } from "date-fns";
+import { writeAudit } from "./audit";
 import { prisma } from "./db";
 import { deleteStored } from "./storage";
 
@@ -11,6 +12,16 @@ import { deleteStored } from "./storage";
  */
 export const DEFAULT_RETENTION_YEARS = 31;
 export const WITHDRAWN_MEDIA_DAYS = 30;
+
+/**
+ * How long backup copies are kept before they are overwritten (docs/delivery/runbooks/backup-restore.md).
+ * A deleted record stays in older backups until they expire, so every deletion certificate says when that is,
+ * and a restore replays the deletions made since the backup (replayDeletionsAfterRestore).
+ */
+export function backupRetentionDays() {
+  const n = Number(process.env.BACKUP_RETENTION_DAYS);
+  return Number.isFinite(n) && n > 0 && n <= 366 ? Math.floor(n) : 35;
+}
 export const RECORD_TYPE = "SEN_RECORD";
 
 /**
@@ -218,6 +229,8 @@ export async function executeDisposal(requestId: string, approverId: string, now
     executedAt: now.toISOString(),
     deleted: counts,
     note: "The audit trail of who did what is kept, as it cannot be changed or deleted.",
+    backups: `Copies in backups taken before this date are overwritten by ${addDays(now, backupRetentionDays()).toISOString().slice(0, 10)} (backups are kept for ${backupRetentionDays()} days). If a backup is restored before then, this deletion is carried out again before anyone can use the restored copy.`,
+    backupsGoneBy: addDays(now, backupRetentionDays()).toISOString(),
   };
   const fingerprint = createHash("sha256").update(JSON.stringify(details)).digest("hex");
   const cert = await prisma.deletionCertificate.create({
@@ -225,4 +238,30 @@ export async function executeDisposal(requestId: string, approverId: string, now
   });
   await prisma.disposalRequest.update({ where: { id: req.id }, data: { status: "DONE", decidedById: approverId, decidedAt: now, certificateId: cert.id } });
   return cert;
+}
+
+/**
+ * Storage limitation (UK GDPR Article 5(1)(e)) after a restore: a backup taken before a deletion still holds the
+ * deleted records. Run this straight after restoring, before the service is opened, with the time the backup was
+ * taken. It carries out again every deletion certified since then and logs that it did.
+ */
+export async function replayDeletionsAfterRestore(backupTakenAt: Date, now = new Date()) {
+  const certs = await prisma.deletionCertificate.findMany({ where: { createdAt: { gte: backupTakenAt } }, orderBy: { createdAt: "asc" } });
+  const replayed: { certificateId: string; scope: string; deleted: Record<string, number> }[] = [];
+  for (const c of certs) {
+    let deleted: Record<string, number> = {};
+    if (c.scope === "PUPIL_RECORD" && c.pupilId) {
+      if (await prisma.pupil.findUnique({ where: { id: c.pupilId } })) deleted = await purgePupil(c.pupilId);
+    } else if (c.scope === "CONTRACT_END") {
+      const pupils = await prisma.pupil.findMany({ where: { tenantId: c.tenantId } });
+      for (const p of pupils) for (const [k, v] of Object.entries(await purgePupil(p.id))) deleted[k] = (deleted[k] ?? 0) + v;
+      deleted.accountsClosed = (await prisma.user.updateMany({ where: { organisationId: c.tenantId, accessRevokedAt: null }, data: { accessRevokedAt: now } })).count;
+    } else {
+      const executedAt = new Date(String((c.detailsJson as Record<string, unknown> | null)?.executedAt ?? c.createdAt.toISOString()));
+      deleted = await purgeWithdrawnMedia(c.tenantId, executedAt);
+    }
+    replayed.push({ certificateId: c.id, scope: c.scope, deleted });
+    await writeAudit({ tenantId: c.tenantId, action: "DELETION_REPLAYED_AFTER_RESTORE", entityType: "DeletionCertificate", entityId: c.id, after: { backupTakenAt: backupTakenAt.toISOString(), deleted } });
+  }
+  return replayed;
 }

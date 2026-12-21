@@ -106,3 +106,12 @@ Sources: [legislation.gov.uk](https://www.legislation.gov.uk/), the SEND Code of
 - **S3**: built; confirm that a council admin is the right person to sign off timescale changes, or name a legal role.
 - **Option A or B, hosting, email, scanner and SMS providers**, as before.
 - **Live credentials**: each council's or school's Microsoft or Google app registration for single sign-on (W1), and which MIS feed to use (Wonde, Groupcall or the council's own) with its token (W2). Both are built and tested against stand-ins.
+
+## Added on 21 December 2026 (legal and launch checklist v3, red items)
+
+| # | Decision | Basis | Where |
+|---|---|---|---|
+| L56 | A refused attempt to open or act on a child's record is logged (at most once every 10 minutes per person and child). The person refused gets the same answer as before. Five or more children refused to one person in a day alerts their DPO. | UK GDPR Article 32; checklist section 4 ("a log of every view, change, download and refused attempt"). | `lib/authz.ts`, `lib/governance.ts` |
+| L57 | Backups are kept for 35 days (`BACKUP_RETENTION_DAYS`). Each deletion certificate says when older backup copies are gone, and after a restore every deletion certified since the backup is carried out again before the service opens. **Confirm** 35 days with the hosting choice. | Article 5(1)(e); checklist section 2 ("deletion that actually works, including in backups"). | `lib/retention.ts`, `scripts/replay-deletions.ts` |
+| L58 | A public policies page shows the company details, who is controller and processor for each use, the cookies and browser storage used (strictly necessary only, no analytics or tracking), the supplier list, the Article 28 terms, an AI statement (no AI used), a service description and a security summary. Company details come from settings and show "To be confirmed" until set. **Confirm**: solicitor and DPO approve the text. | Company, LLP and Business (Names and Trading Disclosures) Regulations 2015; UK GDPR Articles 13, 28; PECR regulation 6; checklist sections 1, 2, 3 and 9. | `/policies` |
+| L59 | The accessibility statement explains how to ask for a reasonable adjustment (paper copies, phone or meeting instead of forms, more time where the law allows, interpreters, someone to help). | Equality Act 2010 ss20 and 29. | `/accessibility` |

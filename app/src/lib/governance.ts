@@ -438,7 +438,7 @@ export async function handleComplaint(user: SessionUser, id: string, step: "ackn
 
 /* ---------------- Q20: anomaly alerts ---------------- */
 
-export const ANOMALY = { distinctPupilsPerDay: 40, outOfHoursViews: 15, failedSignInsPerDay: 10 };
+export const ANOMALY = { distinctPupilsPerDay: 40, outOfHoursViews: 15, failedSignInsPerDay: 10, refusedRecordsPerDay: 5 };
 
 const ukHour = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" }).format(d));
 
@@ -462,6 +462,11 @@ export async function anomalyAlerts(now = new Date()) {
   const failBy = new Map<string, number>();
   for (const f of fails) if (f.entityId) failBy.set(f.entityId, (failBy.get(f.entityId) ?? 0) + 1);
   for (const [userId, n] of failBy) if (n >= ANOMALY.failedSignInsPerDay) found.push({ userId, kind: "REPEATED_REFUSALS", detail: `${n} failed sign-ins` });
+  // Article 32: repeated attempts to open records the person has no access to.
+  const refused = await prisma.auditEvent.findMany({ where: { action: "PUPIL_ACCESS_REFUSED", createdAt: { gte: since } } });
+  const refusedBy = new Map<string, Set<string>>();
+  for (const r of refused) if (r.actorId && r.entityId) refusedBy.set(r.actorId, (refusedBy.get(r.actorId) ?? new Set()).add(r.entityId));
+  for (const [userId, set] of refusedBy) if (set.size >= ANOMALY.refusedRecordsPerDay) found.push({ userId, kind: "REFUSED_RECORDS", detail: `${set.size} attempts to open children's records they have no access to` });
 
   let sent = 0;
   for (const f of found) {
