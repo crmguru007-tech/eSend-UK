@@ -1,3 +1,4 @@
+import { isPrivateStaffNote } from "./staff-notes";
 import { addDays, addWeeks } from "date-fns";
 import type { Prisma } from "@prisma/client";
 import { pfaDue } from "./outcome-progress";
@@ -103,6 +104,8 @@ export async function assemblePack(pupilId: string, since?: Date) {
     // Q1/R2: restricted notes (safeguarding, location) never go into the pack; mental health notes go in as their summary.
     observations: observations
       .filter((o) => o.sensitivity !== "S4" && o.sensitivity !== "S5")
+      // 360 feedback (video 3): notes by teaching assistants and teachers stay between them and the SENCo.
+      .filter((o) => !isPrivateStaffNote(o.authorRole))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 30)
       .map((o) => ({ at: o.createdAt, body: o.sensitivity === "S2_MH" ? `Summary: ${o.summary ?? "(no summary)"}` : o.body })),

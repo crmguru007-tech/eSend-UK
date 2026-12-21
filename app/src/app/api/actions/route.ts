@@ -3,6 +3,9 @@ import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requirePupilAccess, requireSchoolStaff, withAuthz } from "@/lib/authz";
 import { cleanText } from "@/lib/input";
+import { writeAudit } from "@/lib/audit";
+import { notify } from "@/lib/notify";
+import { escalationPeople } from "@/lib/oversight";
 
 /** Open and recent actions for a pupil (staff only). */
 export async function GET(req: Request) {
@@ -41,7 +44,11 @@ export async function POST(req: Request) {
   });
 }
 
-/** Close or reopen an action, or escalate it to the headteacher (F3). */
+/**
+ * Close or reopen an action, or escalate it (F3). 360 feedback (videos 4 and 7): an escalation goes to the
+ * SENCo and the SLT lead for SEND, not the headteacher. The SLT lead marks it acted on with { sltActed: true };
+ * if they do not within HEAD_ESCALATION_DAYS, it goes on to the headteacher.
+ */
 export async function PATCH(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
@@ -49,15 +56,32 @@ export async function PATCH(req: Request) {
     const body = await req.json().catch(() => ({}));
     const action = typeof body.id === "string" ? await prisma.actionItem.findUnique({ where: { id: body.id } }) : null;
     if (!action) throw new AuthzError("NOT_FOUND", 404);
+    if (body.sltActed === true) {
+      // The SLT lead (or the headteacher, once it reaches them) records that they have dealt with it.
+      const me = await prisma.user.findUnique({ where: { id: user.id }, select: { sltSendLead: true } });
+      const allowed = user.organisationId === action.tenantId && (me?.sltSendLead === true || user.role === "HEADTEACHER" || user.role === "SENCO");
+      if (!allowed) throw new AuthzError("FORBIDDEN", 403);
+      const note = cleanText(body.note, 500);
+      const updated = await prisma.actionItem.update({ where: { id: action.id }, data: { sltActedAt: new Date(), sltActedById: user.id } });
+      await writeAudit({ tenantId: action.tenantId, actorId: user.id, actorRole: user.role, action: "ACTION_ESCALATION_ACTED_ON", entityType: "ActionItem", entityId: action.id, after: { note } });
+      return NextResponse.json({ action: updated });
+    }
     await requirePupilAccess(user, action.pupilId, "record");
-    const data: { status?: string; escalated?: boolean } = {};
+    const data: { status?: string; escalated?: boolean; escalatedAt?: Date | null } = {};
     if (body.status !== undefined) {
       if (!["OPEN", "DONE"].includes(body.status)) throw new AuthzError("INVALID_STATUS", 400);
       data.status = body.status;
     }
-    if (body.escalated !== undefined) data.escalated = Boolean(body.escalated);
+    if (body.escalated !== undefined) {
+      data.escalated = Boolean(body.escalated);
+      if (data.escalated && !action.escalatedAt) data.escalatedAt = new Date();
+    }
     if (!Object.keys(data).length) throw new AuthzError("NOTHING_TO_CHANGE", 400);
     const updated = await prisma.actionItem.update({ where: { id: action.id }, data });
+    if (data.escalatedAt) {
+      const p = await escalationPeople(action.tenantId);
+      await notify([...p.senco, ...(p.slt.length ? p.slt : p.heads)].filter((id) => id !== user.id), "overdue", "An action has been escalated to you", `/app/pupils/${action.pupilId}`);
+    }
     return NextResponse.json({ action: updated });
   });
 }

@@ -149,14 +149,15 @@ describe("safeguarding holds (R3)", () => {
 });
 
 describe("concerns about adults (R4)", () => {
-  it("sends a concern about an adult to the LADO and the head", async () => {
+  it("sends a concern about an adult to the head, and leaves the LADO referral to the DSL or head", async () => {
     db.orgSetting.rows.push({ id: "s1", organisationId: "la1", key: sg.LADO_SETTING, value: "lado@la1.test" });
     as(u.taA);
     const r = await concerns.POST(json({ pupilId: "jamie", type: "SAFEGUARDING_ROUTE", body: "An adult did something", aboutAdult: true }));
     expect(r.status).toBe(200);
-    expect(db.emailOutbox.rows.some((e) => e.toEmail === "lado@la1.test" && e.template === "ladoReferral")).toBe(true);
+    // 360 feedback (video 10): nothing leaves the school automatically; the DSL or head makes the referral.
+    expect(db.emailOutbox.rows.some((e) => e.toEmail === "lado@la1.test")).toBe(false);
     const c = db.concern.rows.find((x) => x.body === "An adult did something")!;
-    expect((c.routingJson as { employerLead: string[] }).employerLead).toContain("headA");
+    expect(c.routingJson).toMatchObject({ employerLead: ["headA"], ladoReferralNeeded: true, ladoContactKnown: true });
   });
   it("keeps a concern about the headteacher away from the headteacher, even when they are the safeguarding lead", async () => {
     db.user.rows.find((x) => x.id === "headA")!.designatedSafeguardingLead = true;

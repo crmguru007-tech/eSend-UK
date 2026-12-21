@@ -15,6 +15,7 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 const reviews = await import("@/app/api/reviews/route");
 const decisionRoute = await import("@/app/api/reviews/[id]/decision/route");
 const reportRoute = await import("@/app/api/reviews/[id]/report/route");
+const workflowRoute = await import("@/app/api/reviews/[id]/workflow/route");
 const concernsRoute = await import("@/app/api/concerns/route");
 const observationsRoute = await import("@/app/api/observations/route");
 const timelineRoute = await import("@/app/api/pupils/[id]/timeline/route");
@@ -62,7 +63,7 @@ describe("delivered against expected (N4)", () => {
   const items = [{ id: "p1", itemRef: "F-001" }];
   const sessions = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, provisionItemId: "p1", status: "NO_RECORD" }));
 
-  it("shows 26 of 38 as 68% with the reasons grouped (scenario 66)", () => {
+  it("shows 31 of 38 as 82% with absence counted as delivered and the other reasons grouped (scenario 66, 360 feedback video 4)", () => {
     const records = [
       ...Array.from({ length: 26 }, (_, i) => ({ expectedSessionId: `s${i}`, status: "DELIVERED", reason: null, approvalStatus: "AUTO_PUBLISHED" })),
       ...Array.from({ length: 5 }, (_, i) => ({ expectedSessionId: `s${26 + i}`, status: "MISSED", reason: "PUPIL_ABSENT", approvalStatus: "AUTO_PUBLISHED" })),
@@ -70,9 +71,10 @@ describe("delivered against expected (N4)", () => {
       { expectedSessionId: "s35", status: "CANCELLED", reason: "EXTERNAL_DID_NOT_ATTEND", approvalStatus: "AUTO_PUBLISHED" },
     ];
     const [r] = computeRates(items, sessions(38), records, false);
-    expect(r.text).toBe("26 of 38 sessions (68%)");
+    expect(r.text).toContain("31 of 38 sessions (82%)");
+    expect(r.text).toContain("5 missed through absence");
+    expect(r.absence).toEqual({ count: 5, madeUp: 0 });
     expect(r.gaps).toEqual([
-      { group: "CHILD_ABSENT", label: "Child absent", count: 5 },
       { group: "STAFF_ABSENT", label: "Staff absent or redeployed", count: 4 },
       { group: "NOT_RECORDED", label: "No record yet", count: 2 },
       { group: "EXTERNAL", label: "External service did not provide it", count: 1 },
@@ -157,8 +159,18 @@ describe("review report and LA decision (O7, O8)", () => {
     as(u.taA);
     expect((await reviews.POST(post({ action: "sendReport", packId: id }))).status).toBe(403);
     as(u.sencoA);
+    // 360 feedback (video 6): draft from the notes, 3 working days for comments, the head signs off, then it is sent.
+    expect((await (await reviews.POST(post({ action: "sendReport", packId: id }))).json()).error).toBe("REPORT_NOT_SIGNED_OFF");
+    expect((await workflowRoute.POST(post({ action: "draft" }), p(id))).status).toBe(200);
+    expect((await workflowRoute.POST(post({ action: "openComments" }), p(id))).status).toBe(200);
+    as(headA);
+    expect((await (await workflowRoute.POST(post({ action: "signOff" }), p(id))).json()).error).toBe("COMMENT_WINDOW_OPEN");
+    db.reviewPack.rows.find((x) => x.id === id)!.commentWindowEndsAt = new Date(Date.now() - 1000);
+    expect((await workflowRoute.POST(post({ action: "signOff" }), p(id))).status).toBe(200);
+    as(u.sencoA);
     const sent = await reviews.POST(post({ action: "sendReport", packId: id }));
     expect(sent.status).toBe(200);
+    expect(db.reviewPack.rows.find((x) => x.id === id)!.reportLockedAt).toBeTruthy();
     expect(db.notification.rows.map((n) => n.userId).sort()).toEqual(expect.arrayContaining(["laAdmin1", "parentA"]));
     expect((await reviews.POST(post({ action: "recordMeeting", packId: id, record }))).status).toBe(409);
     as(u.parentA);
@@ -262,36 +274,36 @@ describe("sensitivity classes (Q1 to Q3)", () => {
 });
 
 describe("safeguarding routing (R1)", () => {
-  it("routes to the named DSL, the LA case officer and the front door, and nobody else sees it", async () => {
+  it("routes to the named DSL and the headteacher only; nothing goes to the council or outside the school", async () => {
+    // 360 feedback (video 10): even with an LA case officer and a front door address, a school concern stays in school.
     db.pupilAssignment.rows.push({ id: "as3", pupilId: "jamie", userId: "la1user", active: true });
     db.orgSetting.rows.push({ id: "os1", organisationId: "la1", key: "safeguardingFrontDoorEmail", value: "mash@la1.test" });
     as(u.taA);
     const res = await concernsRoute.POST(post({ pupilId: "jamie", type: "SAFEGUARDING_ROUTE", body: "Bruise on arm, said Dad did it" }));
     expect(res.status).toBe(200);
-    expect((await res.json()).routed).toEqual({ safeguardingLeads: 1, caseOfficers: 1, frontDoor: true });
+    expect((await res.json()).routed).toEqual({ safeguardingLeads: 1, headteachers: 1, careManagers: 0, outsideTheSchool: 0 });
     const alerted = db.notification.rows.filter((n) => n.kind === "safeguarding").map((n) => n.userId).sort();
-    expect(alerted).toEqual(["dslA", "la1user"]);
-    const email = db.emailOutbox.rows.find((m) => m.toEmail === "mash@la1.test")!;
-    expect(email.template).toBe("safeguardingFrontDoor");
-    expect(JSON.stringify(email)).not.toContain("Jamie");
+    expect(alerted).toEqual(["dslA", "headA"]);
+    expect(db.emailOutbox.rows.find((m) => m.toEmail === "mash@la1.test")).toBeUndefined();
     expect(db.concern.rows[0]).toMatchObject({ sensitivity: "S4" });
+    expect(db.concern.rows[0].routingJson).toMatchObject({ dsl: ["dslA"], heads: ["headA"], external: "NONE_AUTOMATIC" });
     const seen = async (user: SessionUser) => {
       as(user);
       return (await (await concernsRoute.GET(new Request("http://t/api?pupilId=jamie"))).json()).concerns.length;
     };
     expect(await seen(u.sencoA)).toBe(0);
-    expect(await seen(headA)).toBe(0);
+    expect(await seen(headA)).toBe(1);
     expect(await seen(dslA)).toBe(1);
-    expect(await seen(u.la1)).toBe(1);
+    expect(await seen(u.la1)).toBe(0);
     expect(await seen(u.taA)).toBe(1);
     expect(await seen(u.parentA)).toBe(0);
   });
 
-  it("falls back to the headteacher when no DSL is named, and records that gap", async () => {
+  it("goes to the headteacher when no DSL is named, and records that gap", async () => {
     db.user.rows.find((x) => x.id === "dslA")!.designatedSafeguardingLead = false;
     as(u.parentA);
     expect((await concernsRoute.POST(post({ pupilId: "jamie", type: "SAFEGUARDING_ROUTE", body: "Worried" }))).status).toBe(200);
-    expect(db.concern.rows[0].routingJson).toMatchObject({ dsl: ["headA"], noDslNamed: true, frontDoorEmailed: false });
+    expect(db.concern.rows[0].routingJson).toMatchObject({ dsl: [], heads: ["headA"], noDslNamed: true });
     as(headA);
     expect((await (await concernsRoute.GET(new Request("http://t/api?pupilId=jamie"))).json()).concerns).toHaveLength(1);
   });
@@ -360,7 +372,7 @@ describe("follow-up: exports, delivery notes and attendance (R2, Q1, O5)", () =>
     const pack = (await (await reviews.POST(post({ action: "create", pupilId: "jamie", meetingDate: "2026-11-30", contributors: [] }))).json()).pack;
     expect((await reviews.POST(post({ action: "setAttendance", packId: pack.id, percent: 120, period: "x" }))).status).toBe(400);
     expect((await reviews.POST(post({ action: "setAttendance", packId: pack.id, percent: 93.46, period: "Sept to Nov 2026" }))).status).toBe(200);
-    const frozen = (await (await reviews.POST(post({ action: "freeze", packId: pack.id }))).json()).pack;
+    const frozen = (await (await reviews.POST(post({ action: "freeze", packId: pack.id, redactionChecked: true }))).json()).pack;
     expect(frozen.snapshotJson.attendance).toMatchObject({ percent: 93.5, period: "Sept to Nov 2026" });
     expect((await reviews.POST(post({ action: "setAttendance", packId: pack.id, percent: 90, period: "x" }))).status).toBe(409);
   });

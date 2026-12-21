@@ -9,7 +9,10 @@ export const CALENDAR_ROLES: string[] = ["SCHOOL_ADMIN", "SENCO", "HEADTEACHER",
 /** Roles that see the annual review tracker (O1). */
 export const REVIEW_TRACKER_ROLES: string[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "LA_USER", "LA_ADMIN"];
 
-/** Roles that see the school's escalations (F3). */
+/**
+ * Roles that see the school's escalations (F3). 360 feedback (video 7): the SLT lead for SEND also does,
+ * whatever their role (passed as a flag, since it is a designation and not a role).
+ */
 export const OVERSIGHT_ROLES: string[] = ["HEADTEACHER", "SENCO"];
 
 export type NavItem = {
@@ -19,7 +22,7 @@ export type NavItem = {
 };
 
 /** Production nav matrix — only show what the role is allowed to operate. */
-export function navForRole(role: Role | string | undefined | null): NavItem[] {
+export function navForRole(role: Role | string | undefined | null, flags: { sltSendLead?: boolean } = {}): NavItem[] {
   if (!role) return [];
   if (isParentPool(role as Role)) {
     return [
@@ -84,7 +87,7 @@ export function navForRole(role: Role | string | undefined | null): NavItem[] {
     items.push({ href: "/app/reviews", label: "Reviews", match: (p) => p.startsWith("/app/reviews") });
   }
 
-  if (OVERSIGHT_ROLES.includes(role)) {
+  if (OVERSIGHT_ROLES.includes(role) || flags.sltSendLead) {
     items.push({
       href: "/app/oversight",
       label: "Escalations",

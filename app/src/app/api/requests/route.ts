@@ -6,6 +6,8 @@ import { AuthzError, requirePupilAccess, withAuthz } from "@/lib/authz";
 import { isParentPool } from "@/lib/rbac";
 import { councilModeForPupil } from "@/lib/council";
 import { cleanText } from "@/lib/input";
+import { askForEvidence, PRE_SUBMIT_CHECKS, preSubmitOf, schoolSendBlockers } from "@/lib/request-school";
+import { isSchoolRoute } from "@/lib/request-rules";
 import {
   sectionsOf,
   RequestError,
@@ -53,6 +55,7 @@ export async function GET(req: Request) {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(async (r) => {
           const editable = canEdit(user, r);
+          const readiness = editable || r.requesterUserId === user.id ? await readinessFor(pupil, r) : null;
           return {
             ...r,
             // Possible duplicates are for the school and the LA, not the family (T18).
@@ -65,7 +68,12 @@ export async function GET(req: Request) {
             // T14: whether eSEND can send this one itself, and to which published address.
             secureEmail: editable && r.status === "DRAFT" && r.route !== "R6" ? await secureRouteFor(r) : null,
             sections: sectionsOf(r),
-            readiness: editable || r.requesterUserId === user.id ? await readinessFor(pupil, r) : null,
+            readiness,
+            // 360 feedback (video 11): what still stops a school request going to the council.
+            school:
+              readiness && isSchoolRoute(r.route) && r.status === "DRAFT"
+                ? { blockers: await schoolSendBlockers(r, readiness), checks: PRE_SUBMIT_CHECKS.map((c) => ({ ...c, done: Boolean(preSubmitOf(r)[c.key]?.done) })), contributorsNotifiedAt: r.contributorsNotifiedAt }
+                : null,
           };
         })
     );
@@ -84,7 +92,8 @@ export async function GET(req: Request) {
 /**
  * { action, ... }:
  *  create { pupilId, route, onBehalfOfUserId?, authorityText? }   T7, T9; 409 REQUEST_EXISTS links to the open one (T18)
- *  save { id, sections?, evidence?, familyInformed?, familyInformedAt?, familyView? }   autosave, T8, T11
+ *  save { id, sections?, evidence?, familyInformed?, familyInformedAt?, familyView?, preSubmit? }   autosave, T8, T11
+ *  askEvidence { id }   school routes: ask everyone around the child (again) for evidence (360 feedback, video 11)
  *  invite { id, userId }                                            INIT-07 co-authors
  *  sendSecure { id, confirm: true }   T14: eSEND emails the one-PDF pack to the LA's published secure address
  *  submit { id, confirm: true, channel?, recipient?, sentAt?, reference?, deliveryNote? }   T14
@@ -96,6 +105,18 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
     const b = await req.json().catch(() => ({}));
+    try {
+      return await postAction(user, b);
+    } catch (e) {
+      const blockers = (e as { blockers?: string[] }).blockers;
+      if (e instanceof RequestError && blockers) return NextResponse.json({ error: e.code, blockers }, { status: e.status });
+      throw e;
+    }
+  });
+}
+
+async function postAction(user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>, b: Record<string, unknown>) {
+  {
     if (b.action === "create") {
       const pupil = await requirePupilAccess(user, String(b.pupilId || ""), "read");
       try {
@@ -117,6 +138,9 @@ export async function POST(req: Request) {
         return NextResponse.json({ request: await inviteCoAuthor(user, pupil, r, String(b.userId || "")) });
       case "sendSecure":
         return NextResponse.json({ request: await sendRequestSecurely(user, pupil, r, b) });
+      case "askEvidence":
+        if (!canEdit(user, r)) throw new AuthzError("FORBIDDEN", 403);
+        return NextResponse.json(await askForEvidence(user, pupil, r));
       case "submit":
         return NextResponse.json({ request: await submitRequest(user, pupil, r, b) });
       case "acknowledge":
@@ -125,5 +149,5 @@ export async function POST(req: Request) {
         return NextResponse.json({ request: await withdrawRequest(user, pupil, r, cleanText(b.reason, 500)) });
     }
     throw new AuthzError("INVALID_ACTION", 400);
-  });
+  }
 }

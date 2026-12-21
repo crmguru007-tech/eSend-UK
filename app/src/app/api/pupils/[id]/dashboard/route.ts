@@ -1,3 +1,4 @@
+import { canReadStaffNote } from "@/lib/staff-notes";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { parentCanSeeApproval } from "@/lib/permissions";
@@ -44,6 +45,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (user.role === "SCHOOL_ADMIN") {
     deliveries = deliveries.map((d) => ({ ...d, note: null }));
   }
+  // 360 feedback (video 3): staff notes only for their author and the SENCo.
+  deliveries = deliveries.map((d) => (d.note && !canReadStaffNote(user, d) ? { ...d, note: null } : d));
 
   const plan = await prisma.ehcpVersion.findFirst({
     where: { pupilId: id, status: "CURRENT" },

@@ -8,6 +8,7 @@ import { isParentPool } from "./rbac";
 import { displayName } from "./pupils";
 import type { Viewer } from "./sensitivity";
 import { mhDetailConsent, readableText } from "./sensitivity-server";
+import { canReadStaffNote } from "./staff-notes";
 
 export type QueueKind = "delivery" | "observation" | "comment" | "rating" | "voice";
 export type QueueItem = {
@@ -22,6 +23,8 @@ export type QueueItem = {
   /** H5: family, pupil, outside-professional or flagged content is checked first, and needs an explicit check. */
   sensitive: boolean;
   why: string | null;
+  /** 360 feedback (video 4): the note's own words, for the SENCo to edit in place. */
+  text?: string;
 };
 
 const thirdParty = (role: Role | null | undefined) => !!role && (isParentPool(role) || PROFESSIONAL_ROLES.includes(role));
@@ -57,18 +60,22 @@ export async function approvalQueue(tenantId: string, viewer?: Viewer): Promise<
   );
   const who = (id: string | null) => (id ? authors.get(id) : undefined);
   const items: QueueItem[] = [];
+  // 360 feedback (video 3): staff notes go to the SENCo only; nobody else approves (or reads) them.
+  const noteReadable = (r: { authorId: string | null; authorRole: Role | null; tenantId: string; sensitivity?: string | null }) => !viewer || canReadStaffNote(viewer, r);
   for (const d of deliveries) {
+    if (d.note && !noteReadable(d)) continue;
     const a = who(d.authorId);
     const note = d.note && viewer ? readableText(viewer, { sensitivity: d.sensitivity, authorId: d.authorId, body: d.note }, { pupilTenantId: d.tenantId })?.text ?? "note restricted" : d.note;
-    items.push({ kind: "delivery", id: d.id, pupilId: d.pupilId, pupilName: name.get(d.pupilId) ?? "", authorName: a?.name ?? null, authorRole: a?.role ?? null, summary: `${d.status.toLowerCase()}${note ? `: ${note}` : ""}`, createdAt: d.createdAt, sensitive: thirdParty(a?.role), why: thirdParty(a?.role) ? "Written by someone outside the school staff" : null });
+    items.push({ kind: "delivery", id: d.id, pupilId: d.pupilId, pupilName: name.get(d.pupilId) ?? "", authorName: a?.name ?? null, authorRole: a?.role ?? null, summary: `${d.status.toLowerCase()}${note ? `: ${note}` : ""}`, text: viewer?.role === "SENCO" ? d.note ?? "" : undefined, createdAt: d.createdAt, sensitive: thirdParty(a?.role), why: thirdParty(a?.role) ? "Written by someone outside the school staff" : null });
   }
   const mhPupils = new Set<string>();
   for (const pid of new Set(observations.filter((o) => o.sensitivity === "S2_MH").map((o) => o.pupilId))) if (await mhDetailConsent(pid)) mhPupils.add(pid);
   for (const o of observations) {
+    if (!noteReadable(o)) continue;
     const sensitive = o.sensitiveReviewNeeded || thirdParty(o.authorRole);
     const readable = viewer ? readableText(viewer, o, { pupilTenantId: o.tenantId, mhDetailConsent: mhPupils.has(o.pupilId) }) : { text: o.body };
     if (!readable) continue;
-    items.push({ kind: "observation", id: o.id, pupilId: o.pupilId, pupilName: name.get(o.pupilId) ?? "", authorName: who(o.authorId)?.name ?? null, authorRole: o.authorRole, summary: readable.text, createdAt: o.createdAt, sensitive, why: o.sensitiveReviewNeeded ? "Marked sensitive by the author" : sensitive ? "Written by someone outside the school staff" : null });
+    items.push({ kind: "observation", id: o.id, pupilId: o.pupilId, pupilName: name.get(o.pupilId) ?? "", authorName: who(o.authorId)?.name ?? null, authorRole: o.authorRole, summary: readable.text, text: viewer?.role === "SENCO" && !("restricted" in readable && readable.restricted) ? o.body : undefined, createdAt: o.createdAt, sensitive, why: o.sensitiveReviewNeeded ? "Marked sensitive by the author" : sensitive ? "Written by someone outside the school staff" : null });
   }
   for (const c of comments) {
     if (!c.pupilId) continue;

@@ -64,8 +64,10 @@ export type Viewer = {
   id: string;
   role: Role;
   organisationId: string | null;
-  /** Named designated safeguarding lead (R1). */
+  /** Receives the school's safeguarding concerns: a named designated safeguarding lead or the headteacher (R1). */
   isDsl?: boolean;
+  /** A social care provider's Registered Care Manager (360 feedback, video 10). */
+  isCareManager?: boolean;
 };
 export type ClassContext = {
   /** The pupil's home school. */

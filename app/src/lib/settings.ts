@@ -24,6 +24,14 @@ export const SETTINGS = {
   rateSenco: { label: "SENCo, cost per hour (£)", min: 0, max: 500, default: 50, group: "Provision costs" },
   rateSpecialist: { label: "Specialist staff, cost per hour (£)", min: 0, max: 500, default: 60, group: "Provision costs" },
   notionalThreshold: { label: "Notional SEN threshold per pupil (£)", min: 0, max: 100000, default: 6000, group: "Provision costs" },
+  // 360 feedback (video 2): each school decides who may load a child's EHC plan into eSEND. The SENCo always
+  // may. 1 = allowed, 0 = not allowed.
+  planLoadSchoolAdmin: { label: "School administrators may load plans (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  planLoadHeadteacher: { label: "The headteacher may load plans (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  planLoadCouncil: { label: "The council may send plans straight into the school's record (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  // 360 feedback (video 11): a school's request goes to the council only once the parent agrees. The law
+  // lets a school request without agreement, so a school may turn this off (0).
+  requestNeedsParentAgreement: { label: "A school request is sent to the council only once the parent agrees (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Requests for assessment" },
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 export type Settings = Record<SettingKey, number>;

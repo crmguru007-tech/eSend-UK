@@ -10,7 +10,7 @@ import { cleanText } from "@/lib/input";
 import { MEDIA_CONSENT, UploadError, currentConsent, saveAttachment } from "@/lib/attachments";
 import { notifyApprovers } from "@/lib/notify";
 import { writeAudit } from "@/lib/audit";
-import { NEED_AREAS, isDocType, possiblyOutOfDate, thirdPartyVisible } from "@/lib/documents";
+import { NEED_AREAS, isDocType, parseGraduatedRef, possiblyOutOfDate, thirdPartyVisible } from "@/lib/documents";
 
 /** T21: type, author, report date, consent purpose, need, and whether it holds third-party information. */
 function evidenceMeta(form: FormData) {
@@ -55,7 +55,10 @@ export async function GET(req: Request) {
     const asked = url.searchParams.get("kind");
     const kind = asked === "REVIEW_CONTRIBUTION" || asked === "EVIDENCE" || asked === "LA_LETTER" ? asked : "MEDIA";
     const held = await heldFrom(user.id, pupil.id);
-    const rows = (await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } })).filter((a) => !held.has(`attachment:${a.id}`));
+    // 360 feedback (video 11): ?graduatedCycle= narrows evidence to one graduated approach cycle.
+    const cycle = url.searchParams.get("graduatedCycle");
+    const rows = (await prisma.attachment.findMany({ where: { pupilId: pupil.id, kind, hiddenAt: null }, orderBy: { createdAt: "desc" } }))
+      .filter((a) => !cycle || a.graduatedRef === cycle || a.graduatedRef?.startsWith(`${cycle}:`)).filter((a) => !held.has(`attachment:${a.id}`));
     // Families see media and their own review uploads only.
     // U9: a commissioned provider sees only the files they uploaded.
     const family = (isParentPool(user.role) && kind === "REVIEW_CONTRIBUTION") || (await limitedView(user, pupil.id)) ? rows.filter((r) => r.uploadedById === user.id) : rows;
@@ -80,6 +83,7 @@ export async function GET(req: Request) {
         possiblyOutOfDate: possiblyOutOfDate(a.reportDate),
         outcomeIds: (a.outcomeIdsJson as string[] | null) ?? [],
         provisionIds: (a.provisionIdsJson as string[] | null) ?? [],
+        graduatedRef: a.graduatedRef,
       })),
     });
   });
@@ -135,6 +139,14 @@ export async function POST(req: Request) {
         const pupil = await requirePupilAccess(user, pupilId, isParentPool(user.role) ? "read" : "record");
         await requireFamilyWrite(user, pupil.id);
         const meta = evidenceMeta(form);
+        // 360 feedback (video 11): the graduated approach item this evidences; the cycle must be this child's.
+        let graduatedRef: string | null = null;
+        if (form.get("graduatedRef")) {
+          const ref = parseGraduatedRef(form.get("graduatedRef"));
+          const c = ref ? await prisma.graduatedCycle.findUnique({ where: { id: ref.cycleId } }) : null;
+          if (!ref || !c || c.pupilId !== pupil.id) throw new AuthzError("INVALID_GRADUATED_REF", 400);
+          graduatedRef = ref.part ? `${ref.cycleId}:${ref.part}` : ref.cycleId;
+        }
         let sensitivity;
         try {
           sensitivity = chooseSensitivity(form.get("sensitivity"), defaultSensitivity(user.role, "report"));
@@ -144,7 +156,8 @@ export async function POST(req: Request) {
         const a = await saveAttachment({ tenantId: pupil.tenantId, pupilId: pupil.id, kind, filename, bytes, uploadedById: user.id, caption, sensitivity, meta });
         const links = await planLinks(form, pupil.id);
         if (links) await prisma.attachment.update({ where: { id: a.id }, data: links });
-        await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType, docType: meta.docType, thirdParty: meta.thirdParty } });
+        if (graduatedRef) await prisma.attachment.update({ where: { id: a.id }, data: { graduatedRef } });
+        await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "FILE_UPLOADED", entityType: "Attachment", entityId: a.id, after: { kind, fileType: a.fileType, docType: meta.docType, thirdParty: meta.thirdParty, graduatedRef } });
         return NextResponse.json({ attachment: { id: a.id, possiblyOutOfDate: possiblyOutOfDate(meta.reportDate) } });
       }
       throw new AuthzError("INVALID_KIND", 400);

@@ -12,6 +12,8 @@ export type ClientUser = {
   organisationId: string | null;
   identityPool: string;
   mfaEnabled: boolean;
+  /** 360 feedback (video 7): the senior leader who manages the SEND department. */
+  sltSendLead?: boolean;
 };
 
 type SessionContextValue = {

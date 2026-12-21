@@ -12,6 +12,7 @@ import { councilModeForPupil, gatewayFor } from "./council";
 import { cleanText } from "./input";
 import type { Block } from "./review-export";
 import { getSettings } from "./settings";
+import { askForEvidence, PRE_SUBMIT_CHECKS, preSubmitOf, schoolSendBlockers } from "./request-school";
 import { provisionMap } from "./provision-map";
 import { attainmentGaps, type SubjectRow } from "./attainment";
 import { DOC_TYPES, possiblyOutOfDate } from "./documents";
@@ -179,6 +180,8 @@ export async function createRequest(user: SessionUser, pupil: Pupil, b: Record<s
     },
   });
   await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "REQUEST_DRAFT_STARTED", entityType: "AssessmentRequest", entityId: r.id, after: { route, onBehalfOfUserId, possibleDuplicates: dups.length, previousRequestId } });
+  // 360 feedback (video 11): a school request starts in school; everyone around the child is asked for evidence.
+  if (isSchoolRoute(route)) await askForEvidence(user, pupil, r);
   return r;
 }
 
@@ -220,6 +223,15 @@ export async function saveDraft(user: SessionUser, r: Req, b: Record<string, unk
       data.familyInformedAt = d;
     }
     if (b.familyView !== undefined) data.familyView = String(b.familyView);
+  }
+  // 360 feedback (video 11): the school's pre-submission checks from the request guide.
+  if (isSchoolRoute(r.route) && b.preSubmit && typeof b.preSubmit === "object") {
+    const ticks = { ...preSubmitOf(r) };
+    for (const [k, v] of Object.entries(b.preSubmit as Record<string, unknown>)) {
+      if (!PRE_SUBMIT_CHECKS.some((c) => c.key === k)) throw new RequestError("UNKNOWN_CHECK", 400);
+      ticks[k] = v === true ? { done: true, by: user.id, at: new Date().toISOString() } : { done: false };
+    }
+    data.preSubmitJson = ticks as unknown as Prisma.InputJsonValue;
   }
   if (b.laDirectoryId === null || b.laDirectoryId === "") data.laDirectoryId = null;
   else if (b.laDirectoryId !== undefined) {
@@ -458,6 +470,13 @@ export const packHash = (html: string) => createHash("sha256").update(html).dige
 
 /* ---------- T14: send and prove ---------- */
 
+/** 360 feedback (video 11): a school request reaches the council only when collated and agreed. */
+export async function requireSchoolReady(pupil: Pupil, r: Req) {
+  if (!isSchoolRoute(r.route)) return;
+  const blockers = await schoolSendBlockers(r, await readinessFor(pupil, r));
+  if (blockers.length) throw Object.assign(new RequestError("NOT_READY_TO_SEND", 409), { blockers });
+}
+
 /**
  * Submit. A NATIVE LA receives it in eSEND; otherwise (B with its connector held, or C) the requester sends the
  * pack by the LA's channel and records it here. `confirm: true` is required, after seeing the pack (SUB-10).
@@ -466,6 +485,7 @@ export async function submitRequest(user: SessionUser, pupil: Pupil, r: Req, b: 
   if (!canEdit(user, r)) throw new RequestError("FORBIDDEN", 403);
   if (b.confirm !== true) throw new RequestError("CONFIRM_REQUIRED", 400);
   if (isParentPool(user.role)) await requireFamilyWrite(user, pupil.id);
+  await requireSchoolReady(pupil, r);
   const { laId, mode } = await councilModeForPupil(pupil.id);
   const now = new Date();
   let channel: string;

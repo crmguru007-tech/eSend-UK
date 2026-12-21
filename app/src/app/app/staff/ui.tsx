@@ -15,6 +15,7 @@ type Person = {
   mfaSetupPending?: boolean;
   restrictedSections: string[] | null;
   designatedSafeguardingLead?: boolean;
+  sltSendLead?: boolean;
   regulatedActivity?: boolean;
   saferRecruitmentConfirmedAt?: string | null;
 };
@@ -154,6 +155,7 @@ function PersonRow({
           {!p.accessRevokedAt && !p.passwordSetRequired && p.mfaSetupPending && <Badge tone="warn">two-step set-up pending</Badge>}
           {!p.accessRevokedAt && p.suspendedAt && <Badge tone="warn">paused: not used for 90 days</Badge>}
           {p.designatedSafeguardingLead && <Badge tone="info">safeguarding lead</Badge>}
+          {p.sltSendLead && <Badge tone="info">SLT lead for SEND</Badge>}
           {p.saferRecruitmentConfirmedAt ? (
             <Badge tone="info">checks confirmed {day(p.saferRecruitmentConfirmedAt)}</Badge>
           ) : (
@@ -183,6 +185,18 @@ function PersonRow({
             </button>
           )}
           {canNameDsl && ["SENCO", "HEADTEACHER", "TEACHER", "TA", "SCHOOL_ADMIN", "DPO"].includes(p.role) && (
+            <button
+              className="underline"
+              title="The senior leader who manages the SEND department. Escalated and overdue actions go to them and the SENCo before the headteacher."
+              onClick={async () => {
+                const res = await fetch(`/api/staff/${p.id}/slt`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slt: !p.sltSendLead }) });
+                if (res.ok) location.reload();
+              }}
+            >
+              {p.sltSendLead ? "Remove as SLT lead for SEND" : "Name as SLT lead for SEND"}
+            </button>
+          )}
+          {canNameDsl && ["SENCO", "TEACHER", "TA", "SCHOOL_ADMIN", "DPO"].includes(p.role) && (
             <button
               className="underline"
               onClick={async () => {

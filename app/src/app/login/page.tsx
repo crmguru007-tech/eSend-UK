@@ -35,6 +35,8 @@ const DEMO_ACCOUNTS = [
   { email: "teacher@school.test", role: "TEACHER", mfa: true },
   { email: "admin@school.test", role: "SCHOOL_ADMIN", mfa: true },
   { email: "head@school.test", role: "HEADTEACHER", mfa: true },
+  { email: "dsl@school.test", role: "TEACHER (DSL)", mfa: true },
+  { email: "slt@school.test", role: "TEACHER (SLT lead for SEND)", mfa: true },
   { email: "la@council.test", role: "LA_USER", mfa: true },
   { email: "laadmin@council.test", role: "LA_ADMIN", mfa: true },
   { email: "parent@home.test", role: "PARENT", mfa: false },

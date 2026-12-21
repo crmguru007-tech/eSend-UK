@@ -19,6 +19,7 @@ export const DOC_TYPES: Record<string, { label: string; readiness?: string }> = 
   CHRONOLOGY: { label: "Chronology", readiness: "chronology" },
   HOME_EVIDENCE: { label: "Home evidence (diary, log)", readiness: "homeEvidence" },
   PREVIOUS_PLAN: { label: "Previous plan or support plan" },
+  GRADUATED: { label: "Graduated approach evidence (assess, plan, do, review)" },
   AUTHORITY: { label: "Evidence of authority (court order, LPA, deputyship)", readiness: "authority" },
   CONSENT_FORM: { label: "Signed consent form" },
   LA_LETTER: { label: "Letter from the local authority" },
@@ -50,4 +51,18 @@ export function possiblyOutOfDate(reportDate: Date | null | undefined, now = new
 export function thirdPartyVisible(a: { thirdParty?: boolean | null; thirdPartyReviewedAt?: Date | null; uploadedById: string }, viewer: { id: string; role: string }) {
   if (!a.thirdParty || a.thirdPartyReviewedAt) return true;
   return a.uploadedById === viewer.id || viewer.role === "LA_USER" || viewer.role === "LA_ADMIN";
+}
+
+/**
+ * 360 feedback (video 11): evidence can be attached to every part of a graduated approach cycle. A reference is
+ * "cycleId" (the cycle as a whole) or "cycleId:part" where part is needs, assessments, outcomes, review, or
+ * provision.N for row N of the support given.
+ */
+export const GRADUATED_PART = /^(needs|assessments|outcomes|review|provision\.\d{1,3})$/;
+export function parseGraduatedRef(v: unknown): { cycleId: string; part: string | null } | null {
+  if (typeof v !== "string" || !v) return null;
+  const [cycleId, part, ...rest] = v.split(":");
+  if (rest.length || !/^[a-z0-9]{8,40}$/i.test(cycleId)) return null;
+  if (part !== undefined && !GRADUATED_PART.test(part)) return null;
+  return { cycleId, part: part ?? null };
 }

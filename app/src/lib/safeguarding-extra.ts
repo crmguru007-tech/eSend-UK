@@ -83,25 +83,27 @@ export async function ladoEmail(laId: string | null | undefined) {
 }
 
 /**
- * An allegation about an adult working with the child: the headteacher (the employer's designated lead;
- * if the concern is about the headteacher the LADO only) and the council's LADO, by an email naming no one.
+ * An allegation about an adult working with the child. 360 feedback (video 10): nothing leaves the school
+ * automatically. The headteacher (the employer's lead) is told, unless the concern is about them, in which
+ * case it is held back from every headteacher and only the DSL has it. The DSL or headteacher then refers it
+ * to the LADO and records that referral (with its date and reference) in the safeguarding notification log.
+ * The LADO's address, if the council gave one, is shown to them to make that easy.
  */
 export async function routeAboutAdult(concern: Concern, aboutHeadteacher: boolean) {
   const school = await prisma.organisation.findUnique({ where: { id: concern.tenantId } });
   const heads = aboutHeadteacher ? [] : await prisma.user.findMany({ where: { organisationId: concern.tenantId, role: "HEADTEACHER", accessRevokedAt: null } });
   if (aboutHeadteacher) {
-    // Hide the concern from every headteacher at the school (they may also be a safeguarding lead).
+    // Hide the concern from every headteacher at the school.
     const all = await prisma.user.findMany({ where: { organisationId: concern.tenantId, role: "HEADTEACHER" } });
     for (const h of all.filter((x) => x.id !== concern.raisedById))
       await prisma.recordHold.create({ data: { pupilId: concern.pupilId, tenantId: concern.tenantId, entityType: "concern", entityId: concern.id, hiddenFromUserId: h.id, reason: "Concern about the headteacher (KCSIE Part 4)", createdById: concern.raisedById, createdAt: new Date() } });
   }
   await notify(heads.map((h) => h.id).filter((id) => id !== concern.raisedById), "safeguarding", "Urgent: a concern about an adult working with a child", `/app/pupils/${concern.pupilId}`);
   const lado = await ladoEmail(school?.laId);
-  const emailed = lado ? Boolean(await queueEmail({ toEmail: lado, template: "ladoReferral", link: "/login" })) : false;
   const before = (concern.routingJson ?? {}) as Record<string, unknown>;
-  const routing = { ...before, aboutAdult: true, aboutHeadteacher, employerLead: heads.map((h) => h.id), ladoEmailed: emailed, noLadoContact: !lado };
+  const routing = { ...before, aboutAdult: true, aboutHeadteacher, employerLead: heads.map((h) => h.id), ladoReferralNeeded: true, ladoContactKnown: Boolean(lado) };
   await prisma.concern.update({ where: { id: concern.id }, data: { routingJson: routing as unknown as Prisma.InputJsonValue } });
-  await writeAudit({ tenantId: concern.tenantId, actorId: concern.raisedById, action: "LADO_ROUTED", entityType: "Concern", entityId: concern.id, after: { ladoEmailed: emailed, aboutHeadteacher } });
+  await writeAudit({ tenantId: concern.tenantId, actorId: concern.raisedById, action: "ABOUT_ADULT_ROUTED", entityType: "Concern", entityId: concern.id, after: { aboutHeadteacher, ladoReferralNeeded: true } });
   return routing;
 }
 

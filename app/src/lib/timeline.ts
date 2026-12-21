@@ -10,6 +10,7 @@ import { ratingLabel } from "./ratings";
 import { canSeeConcern } from "./concerns";
 import { mhDetailConsent, readableText, viewerFor } from "./sensitivity-server";
 import type { Viewer } from "./sensitivity";
+import { canReadStaffNote } from "./staff-notes";
 
 export const TIMELINE_TYPES = ["delivery", "observation", "rating", "comment", "report", "concern"] as const;
 export type TimelineType = (typeof TIMELINE_TYPES)[number];
@@ -33,6 +34,8 @@ export type TimelineItem = {
   lateEntry: boolean;
   /** Pupil's school, used for concern visibility. */
   tenantId?: string;
+  /** A care provider's own safeguarding concern (360 feedback, video 10). */
+  providerOrgId?: string | null;
   /** Q1: sensitivity class, and the summary shown to people who may only see a summary (Q2). */
   sensitivity?: string;
   altSummary?: string | null;
@@ -60,10 +63,16 @@ const LA = new Set<Role>(["LA_USER", "LA_ADMIN"]);
  *  - LA: delivery status, approved ratings, and items addressed to the LA;
  *  - other staff: everything except SENCo-only items, which only senior staff and the author see.
  */
-export function canSeeItem(user: Pick<SessionUser, "id" | "role" | "organisationId"> & { isDsl?: boolean }, item: TimelineItem, ctx: { caseOfficer?: boolean } = {}): boolean {
+export function canSeeItem(user: Pick<SessionUser, "id" | "role" | "organisationId"> & { isDsl?: boolean; isCareManager?: boolean }, item: TimelineItem, ctx: { caseOfficer?: boolean } = {}): boolean {
   const own = item.authorId === user.id;
   if (item.type === "concern") {
-    return canSeeConcern(user, { raisedById: item.authorId ?? "", type: item.audience ?? "", tenantId: item.tenantId ?? "" }, ctx);
+    return canSeeConcern(user, { raisedById: item.authorId ?? "", type: item.audience ?? "", tenantId: item.tenantId ?? "", providerOrgId: item.providerOrgId }, ctx);
+  }
+  // 360 feedback (video 5): a message from the family is read by the SENCo and authorised senior staff
+  // (headteacher, data protection officer) at the child's school only: not teaching assistants, teachers,
+  // the school office, the council or other family members.
+  if (item.type === "comment" && item.authorRole && isParentPool(item.authorRole)) {
+    return own || (SENIOR.has(user.role) && (!item.tenantId || user.organisationId === item.tenantId));
   }
   if (isParentPool(user.role)) {
     switch (item.type) {
@@ -157,14 +166,14 @@ export async function buildTimeline(
     });
   }
   for (const c of comments) {
-    items.push({ ...base, id: c.id, type: "comment", at: c.createdAt, authorId: c.authorId, authorRole: c.authorRole, status: c.withdrawnAt ? "WITHDRAWN" : c.approvalStatus, audience: c.audience, summary: c.body, sensitivity: c.sensitivity });
+    items.push({ ...base, id: c.id, type: "comment", at: c.createdAt, authorId: c.authorId, authorRole: c.authorRole, status: c.withdrawnAt ? "WITHDRAWN" : c.approvalStatus, audience: c.audience, summary: c.body, sensitivity: c.sensitivity, tenantId: c.tenantId });
   }
   for (const r of reports) {
     items.push({ ...base, id: r.id, type: "report", at: r.periodEnd, authorId: r.authorId, authorRole: r.authorRole, status: null, audience: r.audience, summary: `${r.frequency} report: ${r.body.slice(0, 300)}`, lateEntry: r.lateEntry, sensitivity: r.sensitivity });
   }
   for (const c of concerns) {
     // For concerns, `audience` carries the concern type (used for visibility).
-    items.push({ ...base, id: c.id, type: "concern", at: c.createdAt, authorId: c.raisedById, authorRole: null, status: c.status, audience: c.type, summary: `${c.type}: ${c.body}`, tenantId: c.tenantId, sensitivity: c.sensitivity });
+    items.push({ ...base, id: c.id, type: "concern", at: c.createdAt, authorId: c.raisedById, authorRole: null, status: c.status, audience: c.type, summary: `${c.type}: ${c.body}`, tenantId: c.tenantId, providerOrgId: c.providerOrgId, sensitivity: c.sensitivity });
   }
 
   // Q1: sensitivity classes apply on top of the audience rules.
@@ -185,6 +194,15 @@ export async function buildTimeline(
     .filter((i) => !f.outcomeId || i.outcomeId === f.outcomeId)
     .filter((i) => !f.authorId || i.authorId === f.authorId)
     .filter((i) => canSeeItem(viewer, i, { caseOfficer }))
+    // 360 feedback (video 3): staff notes are read only by their author and the SENCo. Others still see that
+    // a session happened (and why it did not), but not the note; private observations are not listed at all.
+    .map((i) => {
+      if (i.type !== "delivery" && i.type !== "observation") return i;
+      if (canReadStaffNote(viewer, { authorId: i.authorId, authorRole: i.authorRole, tenantId: pupil?.tenantId ?? "", sensitivity: i.sensitivity })) return i;
+      if (i.type === "observation") return null;
+      return { ...i, summary: i.summary.split(" — ")[0], sensitivity: undefined };
+    })
+    .filter((i): i is TimelineItem => i !== null)
     .map((i) => {
       if (!i.sensitivity || i.type === "concern") return i;
       if (i.type === "delivery") {

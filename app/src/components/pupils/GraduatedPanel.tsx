@@ -51,7 +51,10 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
   const [editing, setEditing] = useState<Partial<Cycle> | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [map, setMap] = useState<MapSummary | null>(null);
+  const [files, setFiles] = useState<GradFile[]>([]);
   const load = useCallback(async () => {
+    const f = await fetch(`/api/attachments?pupilId=${pupilId}&kind=EVIDENCE`);
+    setFiles(f.ok ? ((await f.json()).attachments as GradFile[]).filter((a) => a.graduatedRef) : []);
     const r = await fetch(`/api/graduated?pupilId=${pupilId}`);
     if (!r.ok) return;
     const j = await r.json();
@@ -92,15 +95,25 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
             </span>
           </div>
           {c.needsSummary && <p>Needs: {c.needsSummary}</p>}
+          <Evidence pupilId={pupilId} refKey={`${c.id}:needs`} label="needs and assessments" files={files} canAdd={canWrite || canContribute} onDone={load} />
           {c.outcomes && <p>Outcomes sought: {c.outcomes}</p>}
+          <Evidence pupilId={pupilId} refKey={`${c.id}:outcomes`} label="outcomes" files={files} canAdd={canWrite || canContribute} onDone={load} />
           {c.provisionJson && c.provisionJson.length > 0 && (
             <table className="w-full text-xs">
               <thead>
-                <tr>{PROV_COLS.map(([, l]) => <th key={l} scope="col" className="text-left">{l}</th>)}</tr>
+                <tr>
+                  {PROV_COLS.map(([, l]) => <th key={l} scope="col" className="text-left">{l}</th>)}
+                  <th scope="col" className="text-left">Evidence</th>
+                </tr>
               </thead>
               <tbody>
                 {c.provisionJson.map((p, i) => (
-                  <tr key={i}>{PROV_COLS.map(([k]) => <td key={k}>{p[k]}</td>)}</tr>
+                  <tr key={i}>
+                    {PROV_COLS.map(([k]) => <td key={k}>{p[k]}</td>)}
+                    <td>
+                      <Evidence pupilId={pupilId} refKey={`${c.id}:provision.${i}`} label={p.what || "this support"} files={files} canAdd={canWrite || canContribute} onDone={load} compact />
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -109,6 +122,7 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
           {c.childView && <p>Child&apos;s view: {c.childView}</p>}
           {c.parentView && <p>Parent&apos;s view: {c.parentView}</p>}
           {c.reviewNotes && <p>Review: {c.reviewNotes}{c.nextStep ? ` Next step: ${NEXT[c.nextStep]}.` : ""}</p>}
+          <Evidence pupilId={pupilId} refKey={`${c.id}:review`} label="the review (entry and exit data, views)" files={files} canAdd={canWrite || canContribute} onDone={load} />
           {c.contributionsJson?.map((x, i) => (
             <p key={i} className="text-[var(--ink-muted)]">
               {x.name} ({x.role.toLowerCase()}), {day(x.at)}: {x.text}
@@ -138,6 +152,49 @@ export function GraduatedPanel({ pupilId }: { pupilId: string }) {
       )}
       {editing && <CycleForm pupilId={pupilId} c={editing} onDone={() => setEditing(null)} send={send} />}
     </section>
+  );
+}
+
+type GradFile = { id: string; filename: string; createdAt: string; graduatedRef: string | null; possiblyOutOfDate?: boolean };
+
+/** 360 feedback (video 11): files that evidence one part of a cycle, and a way to add one. */
+function Evidence({ pupilId, refKey, label, files, canAdd, onDone, compact }: { pupilId: string; refKey: string; label: string; files: GradFile[]; canAdd: boolean; onDone: () => void; compact?: boolean }) {
+  const mine = files.filter((f) => f.graduatedRef === refKey);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function upload(file: File) {
+    setBusy(true);
+    setErr(null);
+    const fd = new FormData();
+    fd.set("file", file);
+    fd.set("kind", "EVIDENCE");
+    fd.set("pupilId", pupilId);
+    fd.set("docType", "GRADUATED");
+    fd.set("graduatedRef", refKey);
+    const r = await fetch("/api/attachments", { method: "POST", body: fd });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) setErr(`Could not upload (${j.error ?? r.status}).`);
+    onDone();
+  }
+  if (!mine.length && !canAdd) return null;
+  return (
+    <div className={compact ? "space-y-1 text-xs" : "space-y-1 text-xs text-[var(--ink-muted)]"}>
+      {!compact && <span>Evidence for {label}: </span>}
+      {mine.map((f) => (
+        <a key={f.id} className="mr-2 underline" href={`/api/attachments/${f.id}`} target="_blank" rel="noopener">
+          {f.filename}
+        </a>
+      ))}
+      {!mine.length && !compact && <span>none yet. </span>}
+      {canAdd && (
+        <label className="cursor-pointer underline">
+          {busy ? "Uploading…" : "Attach evidence"}
+          <input type="file" className="sr-only" aria-label={`Attach evidence for ${label}`} disabled={busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+        </label>
+      )}
+      {err && <span role="alert"> {err}</span>}
+    </div>
   );
 }
 

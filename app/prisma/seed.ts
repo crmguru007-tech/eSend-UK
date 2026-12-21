@@ -86,6 +86,10 @@ async function main() {
     { email: "teacher@school.test", name: "Terry Teacher", role: "TEACHER", organisationId: school.id, mfa: true },
     { email: "admin@school.test", name: "Alex Admin", role: "SCHOOL_ADMIN", organisationId: school.id, mfa: true },
     { email: "head@school.test", name: "Harper Head", role: "HEADTEACHER", organisationId: school.id, mfa: true },
+    // 360 feedback (video 7): the DSL is not the head. A deputy holds the role, and another senior leader
+    // is the SLT lead for SEND who hears about overdue actions first.
+    { email: "dsl@school.test", name: "Dev Deputy (DSL)", role: "TEACHER", organisationId: school.id, mfa: true },
+    { email: "slt@school.test", name: "Sasha SLT Lead", role: "TEACHER", organisationId: school.id, mfa: true },
     { email: "la@council.test", name: "Lee LA Officer", role: "LA_USER", organisationId: la.id, mfa: true },
     { email: "laadmin@council.test", name: "Lana LA Admin", role: "LA_ADMIN", organisationId: la.id, mfa: true },
     { email: "parent@home.test", name: "Pat Parent", role: "PARENT", organisationId: school.id },
@@ -110,12 +114,15 @@ async function main() {
         // A random secret per account and per seed: there is no shared MFA code.
         mfaSecret,
         identityPool: u.role === "PARENT" ? "parent_external" : "professional",
-        // KCSIE: every school names a designated safeguarding lead. The demo head holds the role.
-        designatedSafeguardingLead: u.role === "HEADTEACHER",
+        // KCSIE: every school names a designated safeguarding lead. It is not the head (360 feedback, video 7).
+        designatedSafeguardingLead: u.email === "dsl@school.test",
+        sltSendLead: u.email === "slt@school.test",
       },
     });
     if (u.email === "parent@home.test") created["PARENT"] = row.id;
     else if (u.email === "parent2@home.test") created["PARENT2"] = row.id;
+    else if (u.email === "dsl@school.test") created["DSL"] = row.id;
+    else if (u.email === "slt@school.test") created["SLT"] = row.id;
     else created[u.role] = row.id;
     if (u.email.startsWith("ta")) created["TA"] = row.id;
     if (u.email.startsWith("senco")) created["SENCO"] = row.id;
@@ -158,7 +165,7 @@ async function main() {
     },
   });
 
-  for (const role of ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "HEADTEACHER"]) {
+  for (const role of ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "HEADTEACHER", "DSL", "SLT"]) {
     const id = created[role];
     if (id) {
       await prisma.pupilAssignment.create({

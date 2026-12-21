@@ -16,6 +16,9 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { PupilActions } from "./ui";
 import { PlanVersions } from "@/components/pupils/PlanVersions";
 import { EvidenceTimeline } from "@/components/pupils/EvidenceTimeline";
+import { WeekTimetable } from "@/components/pupils/WeekTimetable";
+import { timetableWithSupport } from "@/lib/support-claims";
+import { endOfWeek, startOfWeek } from "date-fns";
 import { AccessBlocksPanel } from "@/components/pupils/AccessBlocksPanel";
 import { GapsAndActions } from "@/components/pupils/GapsAndActions";
 import { AboutMe } from "@/components/pupils/AboutMe";
@@ -254,6 +257,8 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
   const planSections = ((currentPlan?.extractedJson as ExtractedPlan | null)?.sections ?? {}) as Record<string, string>;
   const summary = await pupilSummary(id, currentPlan?.id ?? null, family);
   const rates = await deliveryRates(id, currentPlan?.id ?? null, { publishedOnly: family });
+  // 360 feedback (video 1): this week's sessions and who supported the pupil in each.
+  const week = isStaff ? await timetableWithSupport(id, startOfWeek(new Date(), { weekStartsOn: 1 }), endOfWeek(new Date(), { weekStartsOn: 1 })) : [];
   const setupPrompts =
     ["SENCO", "SCHOOL_ADMIN", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId
       ? await deliverySetupPrompts(id)
@@ -327,6 +332,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
 
       <DeliveryProgress summary={summary} />
       <DeliveryRates termLabel={rates.term.label} rates={rates.items} family={family} />
+      {isStaff && <WeekTimetable rows={week} />}
       <p className="text-xs text-[var(--ink-muted)]">
         {provisions.length} provision item{provisions.length === 1 ? "" : "s"} on the plan in force{gaps ? `; ${gaps} past session${gaps === 1 ? "" : "s"} with no record` : ""}. The plan stays as issued; school records sit alongside it.
       </p>
@@ -394,7 +400,7 @@ export default async function PupilPage({ params }: { params: Promise<{ id: stri
       />
 
       <OutcomeProgressPanel pupilId={id} />
-      {((["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN"].includes(user.role)) && <SpecificityPanel pupilId={id} />}
+      {((["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId) || ["LA_USER", "LA_ADMIN", "SOCIAL_WORKER"].includes(user.role)) && <SpecificityPanel pupilId={id} />}
 
       {isStaff && (
         <GapsAndActions

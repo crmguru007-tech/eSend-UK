@@ -25,7 +25,8 @@ export function SafeguardingButton({ pupilId }: { pupilId: string }) {
     <Card className="space-y-2 border-rose-300 bg-rose-50/60 p-3 text-sm">
       <p className="font-semibold text-rose-900">{EMERGENCY_NOTICE}</p>
       <p className="text-xs text-rose-950/80">
-        This goes straight to the school&apos;s designated safeguarding lead and the local authority. Only they will see it.
+        This goes straight to the school&apos;s designated safeguarding lead and the headteacher, and to nobody else. It does not
+        leave the school: only they decide whether anyone outside needs to be told. (Care provider staff: it goes to your Registered Care Manager.)
       </p>
       <label className="block">
         <span className="sr-only">What you are worried about</span>
@@ -33,12 +34,12 @@ export function SafeguardingButton({ pupilId }: { pupilId: string }) {
       </label>
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={aboutAdult} onChange={(e) => { setAboutAdult(e.target.checked); if (!e.target.checked) setAboutHead(false); }} />
-        This is about an adult who works or volunteers with children (it will also go to the LADO)
+        This is about an adult who works or volunteers with children (the safeguarding lead will refer it to the LADO)
       </label>
       {aboutAdult && (
         <label className="flex items-center gap-2 pl-5 text-xs">
           <input type="checkbox" checked={aboutHead} onChange={(e) => setAboutHead(e.target.checked)} />
-          The adult is the headteacher (the headteacher will not be told)
+          The adult is the headteacher (the headteacher will not be told; it goes to the safeguarding lead only)
         </label>
       )}
       <div className="flex flex-wrap gap-2">
@@ -54,7 +55,7 @@ export function SafeguardingButton({ pupilId }: { pupilId: string }) {
               setAboutAdult(false);
               setAboutHead(false);
               setOpen(false);
-              setMsg("Sent to the safeguarding lead. Thank you.");
+              setMsg("Sent to the safeguarding lead and headteacher. Thank you.");
             } else {
               const d = await res.json().catch(() => ({}));
               setMsg(`It was not sent (${d.error ?? res.status}). Please tell the safeguarding lead directly.`);

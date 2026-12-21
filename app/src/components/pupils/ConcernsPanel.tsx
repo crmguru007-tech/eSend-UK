@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { SafeguardingNotifications } from "./SafeguardingNotifications";
 
-type Concern = { id: string; type: string; status: string; body: string; targetType?: string | null; targetId?: string | null; createdAt: string; respondDueAt: string | null; raisedById: string; escalated: boolean };
+type Concern = { id: string; type: string; status: string; body: string; targetType?: string | null; targetId?: string | null; createdAt: string; respondDueAt: string | null; raisedById: string; escalated: boolean; handles?: boolean };
 const field = "rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm";
 const NEXT: Record<string, string | undefined> = { RAISED: "ACKNOWLEDGED", ACKNOWLEDGED: "RESPONDED", RESPONDED: "RESOLVED", ESCALATED: "RESOLVED" };
 
@@ -68,9 +69,10 @@ export function ConcernsPanel({
             </div>
             {c.targetId && targets.find((t) => t.id === c.targetId) && <p className="mt-1 text-xs text-[var(--ink-muted)]">About {targets.find((t) => t.id === c.targetId)!.label}</p>}
             <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
-            {(canHandle || canEscalate) && c.status !== "RESOLVED" && (
+            {c.handles && <SafeguardingNotifications concernId={c.id} />}
+            {(canHandle || canEscalate || c.handles) && c.status !== "RESOLVED" && (
               <div className="mt-1 flex gap-3 text-xs">
-                {canHandle && NEXT[c.status] && (
+                {(canHandle || c.handles) && NEXT[c.status] && (
                   <button className="underline" onClick={() => void call("PATCH", { id: c.id, status: NEXT[c.status] })}>
                     Mark {NEXT[c.status]!.toLowerCase()}
                   </button>

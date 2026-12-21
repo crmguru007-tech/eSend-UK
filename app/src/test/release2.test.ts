@@ -101,7 +101,7 @@ describe("review questionnaires (O4)", () => {
     expect((await questionnaires.POST(post({ id: childQ.id, answers: { school: 4, tell: "I like maths" }, helpedBy: "Ms Khan, TA, read aloud", childAgrees: true }))).status).toBe(200);
     const all = await (await questionnaires.GET(new Request("http://t/api?pupilId=jamie"))).json();
     expect(all.questionnaires.every((q: { status: string }) => q.status === "RETURNED")).toBe(true);
-    const frozen = (await (await reviews.POST(post({ action: "freeze", packId }))).json()).pack;
+    const frozen = (await (await reviews.POST(post({ action: "freeze", packId, redactionChecked: true }))).json()).pack;
     const snap = frozen.snapshotJson.questionnaires;
     expect(snap).toHaveLength(2);
     expect(snap.find((s: { helpedBy: string | null }) => s.helpedBy)!.lines.join(" ")).toContain("Really good");

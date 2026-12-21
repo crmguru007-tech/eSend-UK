@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { notifyPlanChange } from "@/lib/notify";
 import { getSessionUser } from "@/lib/auth";
 import { activatePlan } from "@/lib/plan-vault";
+import { flagUnclearWording } from "@/lib/plan-clarity";
 import { requirePlanAccess, withAuthz } from "@/lib/authz";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -22,6 +23,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         differsFromOriginal: Boolean(body.differsFromOriginal),
       });
       await notifyPlanChange(plan.pupilId);
+      await flagUnclearWording(plan.pupilId, plan.id);
       return NextResponse.json({ plan });
     } catch (e) {
       const err = e as Error & { code?: string };

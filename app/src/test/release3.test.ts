@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/auth";
 import { createFakePrisma } from "./fake-prisma";
 import { seedTwoSchools } from "./tenant-fixture";
+import { readyToSend } from "./request-ready";
 
 /** Release 3: the rest of the request journey (epic T) and multi-agency advice (epic U). */
 const db = createFakePrisma();
@@ -63,6 +64,7 @@ async function sentSchoolRequest(mode = "OFF_PLATFORM") {
   as(u.sencoA);
   const r = (await (await act({ action: "create", pupilId: "jamie", route: "R4" })).json()).request;
   await act({ action: "save", id: r.id, sections: { needs: "Speech", why: "No progress" }, familyInformed: true, familyInformedAt: "2026-12-01", familyView: "AGREES" });
+  await act(readyToSend(r.id));
   const body = mode === "NATIVE" ? { action: "submit", id: r.id, confirm: true } : { action: "submit", id: r.id, confirm: true, channel: "SECURE_EMAIL", recipient: "SEN Team", sentAt: "2026-11-20T09:00:00Z" };
   expect((await act(body)).status).toBe(200);
   return r.id as string;

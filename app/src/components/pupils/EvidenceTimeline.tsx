@@ -309,15 +309,22 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
   const [status, setStatus] = useState(item.status ?? "DELIVERED");
   if (!kind || item.status === "WITHDRAWN") return null;
   const canWithdraw = mine || canWithdrawAny;
-  const canEdit = mine;
+  // 360 feedback (videos 3 and 4): the SENCo (canWithdrawAny) can amend or remove anyone's note.
+  const sencoNote = !mine && canWithdrawAny && (kind === "delivery" || kind === "observation");
+  const canEdit = mine || sencoNote;
   const canHistory = !isFamily && kind !== "comment";
   if (!canWithdraw && !canEdit && !canHistory) return null;
 
   async function submit() {
     setErr(null);
     const json = { "Content-Type": "application/json" };
-    const res =
-      mode === "edit" && kind === "comment"
+    const res = sencoNote && mode !== "history"
+      ? await fetch(`/api/notes/${kind}/${item.id}`, {
+          method: mode === "edit" ? "PATCH" : "DELETE",
+          headers: json,
+          body: JSON.stringify(mode === "edit" ? { text, why: why || "Amended by the SENCo" } : { why: text }),
+        })
+      : mode === "edit" && kind === "comment"
         ? await fetch(`/api/comments/${item.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ body: text }) })
         : mode === "edit" && kind === "delivery"
           ? await fetch(`/api/delivery/${item.id}`, { method: "PATCH", headers: json, body: JSON.stringify({ note: text.trim() ? text : undefined, status, why }) })
@@ -342,13 +349,13 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
     <div className="mt-2 space-y-2 text-xs">
       <div className="flex gap-3">
         {canEdit && (
-          <button className="underline" onClick={() => { setMode("edit"); setText(kind === "delivery" ? "" : item.summary); setWhy(""); }}>
-            Edit
+          <button className="underline" onClick={() => { setMode("edit"); setText(kind === "delivery" ? (sencoNote ? item.summary.split(" — ").slice(1).join(" — ") : "") : item.summary); setWhy(""); }}>
+            {sencoNote ? "Amend note" : "Edit"}
           </button>
         )}
         {canWithdraw && (
           <button className="underline" onClick={() => { setMode("withdraw"); setText(""); }}>
-            Withdraw
+            {sencoNote ? "Remove note" : "Withdraw"}
           </button>
         )}
         {canHistory && (
@@ -371,7 +378,7 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
               <input type="checkbox" checked={inError} onChange={(e) => setInError(e.target.checked)} /> Entered in error (wrong pupil, wrong date or a duplicate)
             </label>
           )}
-          {mode === "edit" && kind === "delivery" && (
+          {mode === "edit" && kind === "delivery" && !sencoNote && (
             <>
               <select className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
                 {["DELIVERED", "PARTIAL", "MISSED", "CANCELLED", "ALTERED"].map((x) => (
@@ -383,7 +390,7 @@ function EntryTools({ item, mine, canWithdrawAny, isFamily, onDone }: { item: It
               <input className={field} placeholder="What was wrong? (kept on record)" value={why} onChange={(e) => setWhy(e.target.value)} />
             </>
           )}
-          <Button size="sm" disabled={kind === "delivery" && mode === "edit" ? !why.trim() : !text.trim()} onClick={() => void submit()}>
+          <Button size="sm" disabled={kind === "delivery" && mode === "edit" && !sencoNote ? !why.trim() : !text.trim()} onClick={() => void submit()}>
             {mode === "edit" ? (kind === "delivery" ? "Save correction" : "Save (may go back for approval)") : "Withdraw"}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setMode(null)}>

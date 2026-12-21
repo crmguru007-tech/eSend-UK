@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { syncAllSchools } from "@/lib/mis";
 import { notifyOverdue } from "@/lib/notify";
+import { runActionEscalations } from "@/lib/oversight";
 import { timingSafeEqual } from "crypto";
 import { regenerateAll } from "@/lib/provision-setup";
 import { endExpiredCovers } from "@/lib/staff";
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
   const sessions = await step("sessions", () => regenerateAll());
   const coversEnded = await step("covers", () => endExpiredCovers());
   const overdueAlerts = await step("overdue", () => notifyOverdue());
+  // 360 feedback: overdue actions to the SENCo and SLT lead for SEND, then the headteacher if not acted on.
+  const actionEscalations = await step("actionEscalations", () => runActionEscalations());
   const reviewReminders = await step("reviewReminders", () => queueReviewReminders());
   const rightsAlerts = await step("rightsAlerts", () => notifyRightsDue());
   const statutoryAlerts = await step("statutoryAlerts", () => notifyStatutoryOverdue());
@@ -54,5 +57,5 @@ export async function POST(req: Request) {
   const digests = await step("weeklyDigest", () => queueWeeklyDigests());
   const mis = await step("misLink", () => syncAllSchools());
   const mail = await step("mail", () => deliverQueued());
-  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, adviserNotices, phaseTransfers, dormantSuspended, accessExpired, anomalies, digests, mis, mail, errors }, { status: errors.length ? 207 : 200 });
+  return NextResponse.json({ ...(sessions ?? {}), coversEnded, overdueAlerts, actionEscalations, reviewReminders, rightsAlerts, statutoryAlerts, requestPrompts, adviceReminders, documentRequests, amendmentDeadlines, unassignedProvision, staffingFlags, adviserNotices, phaseTransfers, dormantSuspended, accessExpired, anomalies, digests, mis, mail, errors }, { status: errors.length ? 207 : 200 });
 }

@@ -19,7 +19,7 @@ import type { Pupil } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
 import { writeAudit } from "./audit";
-import { RequestError, canEdit, directoryEntryFor, packContent, submitRequest } from "./requests";
+import { RequestError, canEdit, directoryEntryFor, packContent, requireSchoolReady, submitRequest } from "./requests";
 import { buildEvidencePack } from "./evidence-pack";
 import { displayName } from "./pupils";
 import { isParentPool } from "./rbac";
@@ -72,6 +72,7 @@ export async function sendRequestSecurely(user: SessionUser, pupil: Pupil, r: Re
   if (r.status !== "DRAFT") throw new RequestError("ALREADY_SENT", 409);
   if (r.route === "R6") throw new RequestError("NOT_FOR_REFERRALS", 400);
   if (isParentPool(user.role)) await requireFamilyWrite(user, pupil.id);
+  await requireSchoolReady(pupil, r);
   // A council on eSEND receives it directly (T14); email would only duplicate it.
   if ((await councilModeForPupil(pupil.id)).mode === "NATIVE") throw new RequestError("LA_ON_ESEND", 409);
   const route = await secureRouteFor(r, adapter);

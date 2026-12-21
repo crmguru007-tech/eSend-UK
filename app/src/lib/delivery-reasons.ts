@@ -10,7 +10,8 @@ export const DELIVERY_REASONS = {
   STAFF_REDEPLOYED: { label: "Staff redeployed to other duties", responsibility: "SCHOOL" },
   ROOM_OR_RESOURCES: { label: "Room or resources unavailable", responsibility: "SCHOOL" },
   TIME_CUT_SHORT: { label: "Session cut short", responsibility: "SCHOOL" },
-  PUPIL_ABSENT: { label: "Pupil absent", responsibility: "PUPIL" },
+  // 360 feedback: counted as delivered in the figures; the school may deliver it later but does not have to.
+  PUPIL_ABSENT: { label: "Missed due to absence (pupil absent)", responsibility: "PUPIL" },
   PUPIL_UNABLE: { label: "Pupil unable or unwilling to take part", responsibility: "PUPIL" },
   EXTERNAL_DID_NOT_ATTEND: { label: "External service did not attend", responsibility: "EXTERNAL" },
   EXTERNAL_NOT_COMMISSIONED: { label: "External service not commissioned or not yet started", responsibility: "EXTERNAL" },

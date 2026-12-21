@@ -9,7 +9,7 @@ export const CONCERN_LABELS: Record<ConcernType, string> = {
   CONCERN: "Concern",
   DISAGREEMENT: "Disagreement about provision",
   DISPUTE: "Dispute the accuracy of a record",
-  SAFEGUARDING_ROUTE: "Safeguarding (goes to the school's safeguarding lead and the LA)",
+  SAFEGUARDING_ROUTE: "Safeguarding (goes to the school's safeguarding lead and headteacher only)",
   PLAN_CHANGE_RECOMMENDATION: "Recommend a change to the plan (to the LA)",
 };
 
@@ -36,15 +36,21 @@ export function mayRaise(role: Role, type: ConcernType): boolean {
  * Who sees a concern on a pupil they can already read: the person who raised it, senior staff at
  * the pupil's school, and the LA for plan-change recommendations only. Families and other staff
  * never see other people's concerns. Safeguarding concerns are restricted (S4): only the school's
- * designated safeguarding leads (`isDsl`) and the LA case officers it was routed to see them (R1).
+ * designated safeguarding leads and headteacher (`isDsl`) see them, or for a concern raised by a social care
+ * provider, that provider's Registered Care Manager (360 feedback, video 10).
  */
 export function canSeeConcern(
-  user: { id: string; role: Role; organisationId: string | null; isDsl?: boolean },
-  c: { raisedById: string; type: string; tenantId: string },
-  ctx: { caseOfficer?: boolean } = {}
+  user: { id: string; role: Role; organisationId: string | null; isDsl?: boolean; isCareManager?: boolean },
+  c: { raisedById: string; type: string; tenantId: string; providerOrgId?: string | null },
+  // Kept for callers; since the 360 feedback (video 10) council case officers no longer receive school concerns.
+  _ctx: { caseOfficer?: boolean } = {}
 ): boolean {
   if (c.raisedById === user.id) return true;
-  if (c.type === "SAFEGUARDING_ROUTE") return (user.isDsl === true && user.organisationId === c.tenantId) || (LA.includes(user.role) && ctx.caseOfficer === true);
+  if (c.type === "SAFEGUARDING_ROUTE") {
+    // A care provider's concern: its Registered Care Manager. A school's: its DSLs and headteacher only.
+    if (c.providerOrgId) return user.isCareManager === true && user.organisationId === c.providerOrgId;
+    return user.isDsl === true && user.organisationId === c.tenantId;
+  }
   if (isParentPool(user.role)) return false;
   if (LA.includes(user.role)) return c.type === "PLAN_CHANGE_RECOMMENDATION";
   return SENIOR.includes(user.role) && user.organisationId === c.tenantId;

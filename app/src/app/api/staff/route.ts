@@ -7,7 +7,7 @@ import { inviteStaff, validateStaffRows, type StaffRow } from "@/lib/staff";
 import { readSpreadsheet, rowsToObjects, SpreadsheetError } from "@/lib/spreadsheet";
 
 const ASSIGNABLE = ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "HEADTEACHER"] as const;
-const SELECT = { id: true, name: true, email: true, role: true, accessExpiresAt: true, accessRevokedAt: true, suspendedAt: true, passwordSetRequired: true, restrictedSections: true, designatedSafeguardingLead: true, regulatedActivity: true, saferRecruitmentConfirmedAt: true, mfaEnabled: true, mfaSecret: true } as const;
+const SELECT = { id: true, name: true, email: true, role: true, accessExpiresAt: true, accessRevokedAt: true, suspendedAt: true, passwordSetRequired: true, restrictedSections: true, designatedSafeguardingLead: true, sltSendLead: true, regulatedActivity: true, saferRecruitmentConfirmedAt: true, mfaEnabled: true, mfaSecret: true } as const;
 
 /** Never send the MFA secret to the browser: only whether set-up is still outstanding. */
 function publicPerson({ mfaEnabled, mfaSecret, ...rest }: { mfaEnabled: boolean; mfaSecret: string | null } & Record<string, unknown>) {

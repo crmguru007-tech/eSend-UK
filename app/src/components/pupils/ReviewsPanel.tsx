@@ -3,6 +3,7 @@
 import { WhyDue } from "@/components/ui/WhyDue";
 import { useCallback, useEffect, useState } from "react";
 import { ReviewStatutory } from "./ReviewStatutory";
+import { ReviewWorkflow } from "./ReviewWorkflow";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { ratingLabel } from "@/lib/ratings";
 import { DECISION_RIGHTS, OUTCOME_PROGRESS, PLAN_SECTIONS, PROVISION_EFFECTIVE, RECOMMENDATION_LABELS, needsPfa, type MeetingRecord, type Recommendation } from "@/lib/review-rules";
@@ -106,6 +107,7 @@ export function ReviewsPanel({ pupilId, contributorOptions, planItems }: { pupil
           </ul>
           {lead && <LeadTools pack={p} options={contributorOptions} act={act} />}
           <ReviewStatutory packId={p.id} staff={contributorOptions.filter((o) => o.kind === "SCHOOL").map((o) => ({ id: o.userId, name: o.name }))} />
+          <ReviewWorkflow packId={p.id} />
           {p.snapshotJson && <SnapshotView s={p.snapshotJson} />}
           {lead && !p.reportSentAt && <MeetingRecordForm pack={p} items={planItems} act={act} />}
           {p.meetingRecordJson && <MeetingSummary r={p.meetingRecordJson} />}
@@ -115,8 +117,8 @@ export function ReviewsPanel({ pupilId, contributorOptions, planItems }: { pupil
               <a className="underline" href={`/api/reviews/${p.id}/report?format=docx`}>Word</a>
               <a className="underline" href={`/api/reviews/${p.id}/report?format=html`} target="_blank" rel="noopener">Print or PDF</a>
               {lead && !p.reportSentAt && (
-                <Button size="sm" onClick={() => void act({ action: "sendReport", packId: p.id }, "Report sent to the LA and everyone invited.")}>
-                  Send report to the LA and everyone invited
+                <Button size="sm" onClick={() => void act({ action: "sendReport", packId: p.id }, "Report signed off, sent to the LA and everyone invited, and locked.")}>
+                  Send report to the LA and everyone invited (after sign-off)
                 </Button>
               )}
             </div>
@@ -403,11 +405,11 @@ function ContributionRow({ c, lead, frozen, act, files }: { c: Contribution; lea
           ))}
         </ul>
       )}
-      {!frozen && c.status !== "RECEIVED" && (
+      {(!frozen || lead) && c.status !== "RECEIVED" && (
         <div className="mt-2">
           {!open ? (
             <button className="text-xs underline" onClick={() => setOpen(true)}>
-              {lead ? "Record what they sent" : "Write your contribution"}
+              {lead ? (frozen ? "Record what they sent (added as a late addendum)" : "Record what they sent") : "Write your contribution"}
             </button>
           ) : (
             <div className="space-y-2">
@@ -496,7 +498,7 @@ function LeadTools({ pack, options, act }: { pack: Pack; options: ContributorOpt
             <button className="underline" onClick={() => setMode("attendance")}>
               {pack.attendanceJson ? `Attendance: ${pack.attendanceJson.percent}%` : "Add attendance"}
             </button>
-            <button className="underline" onClick={() => void act({ action: "freeze", packId: pack.id }, "Pack circulated. It is now fixed.")}>Circulate pack (fixes it)</button>
+            <span className="text-[var(--ink-muted)]">To circulate the pack, use the checklist under &ldquo;Review steps&rdquo; below.</span>
           </>
         )}
         <button className="underline" onClick={() => setMode("postpone")}>Move meeting</button>

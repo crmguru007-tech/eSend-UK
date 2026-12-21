@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AuthzError, requirePupilAccess, withAuthz } from "@/lib/authz";
-import { checkItem } from "@/lib/section-f-check";
+import { RISK_TEXT, checkProvision, clarificationText } from "@/lib/section-f-check";
 
 /**
  * N2: an advisory check of Section F for each item of the plan in force: does it say who delivers it,
@@ -16,17 +16,20 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "full");
+    // 360 feedback (video 2): the social care provider working with the child sees the check of Section H.
+    const social = user.role === "SOCIAL_WORKER";
+    const pupil = await requirePupilAccess(user, id, social ? "read" : "full");
     const lead = ["SENCO", "HEADTEACHER"].includes(user.role) && user.organisationId === pupil.tenantId;
     const la = ["LA_USER", "LA_ADMIN"].includes(user.role);
-    if (!lead && !la) throw new AuthzError("FORBIDDEN", 403);
+    if (!lead && !la && !social) throw new AuthzError("FORBIDDEN", 403);
     const plan = await prisma.ehcpVersion.findFirst({ where: { pupilId: pupil.id, status: "CURRENT" } });
     if (!plan) return NextResponse.json({ items: [], canRecommend: false });
     const items = await prisma.provisionItem.findMany({ where: { pupilId: pupil.id, planVersionId: plan.id } });
-    const checks = items
-      .filter((p) => p.section === "F" && !p.isSchoolOnly)
-      .sort((a, b) => a.itemRef.localeCompare(b.itemRef, "en-GB", { numeric: true }))
-      .map((p) => ({ id: p.id, ...checkItem(p.itemRef, p.wordingAsIssued, p.frequencyText, p.providedByText) }));
-    return NextResponse.json({ items: checks, flagged: checks.filter((c) => !c.ok).length, canRecommend: lead });
+    const byId = new Map(items.map((p) => [p.itemRef, p.id]));
+    const checks = checkProvision(
+      items.sort((a, b) => a.itemRef.localeCompare(b.itemRef, "en-GB", { numeric: true })),
+      social ? ["H"] : ["F", "H"]
+    ).map((c) => ({ id: byId.get(c.itemRef)!, ...c, clarification: c.ok ? null : clarificationText(c) }));
+    return NextResponse.json({ items: checks, flagged: checks.filter((c) => !c.ok).length, canRecommend: lead || social, risks: RISK_TEXT });
   });
 }

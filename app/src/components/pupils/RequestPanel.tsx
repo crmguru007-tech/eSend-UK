@@ -26,6 +26,8 @@ type Req = {
   possibleDuplicatesJson: { pupilId: string; why: string[] }[] | null;
   tracker: { stage: string; plain: string; who: string; next: { label: string; due: string | null } | null; prompts: Prompt[] };
   readiness: ReadinessItem[] | null;
+  /** 360 feedback (video 11): a school request goes to the council only when collated and agreed */
+  school?: { blockers: string[]; checks: { key: string; label: string; done: boolean }[]; contributorsNotifiedAt: string | null } | null;
   sections?: { id: string; text: string; required?: boolean }[];
   laDirectoryId: string | null;
   previousRequestId: string | null;
@@ -67,7 +69,16 @@ export function RequestPanel({ pupilId, isFamily, isStaffLead, isLa = false }: {
     setMsg(null);
     const r = await fetch("/api/requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (ok || !r.ok) setMsg(r.ok ? ok : j.error === "REQUEST_EXISTS" ? "There is already an open request for this child; it is shown below." : `Could not do that (${j.error ?? r.status}).`);
+    if (ok || !r.ok)
+      setMsg(
+        r.ok
+          ? ok
+          : j.error === "REQUEST_EXISTS"
+            ? "There is already an open request for this child; it is shown below."
+            : j.error === "NOT_READY_TO_SEND"
+              ? `Not ready to send to the council yet: ${(j.blockers as string[]).join(". ")}.`
+              : `Could not do that (${j.error ?? r.status}).`
+      );
     void load();
     return r.ok;
   }
@@ -222,6 +233,7 @@ function RequestCard({ r, d, act, canRecordLetters, onLetter }: { r: Req; d: Dat
         </div>
       )}
       {r.readiness && <Readiness r={r} act={act} />}
+      {r.school && r.editable && <SchoolGate r={r} act={act} />}
       {(r.editable || r.status !== "DRAFT") && (
         <p className="flex flex-wrap gap-3 text-xs">
           <span>Request pack:</span>
@@ -231,7 +243,7 @@ function RequestCard({ r, d, act, canRecordLetters, onLetter }: { r: Req; d: Dat
           <a className="underline" href={`/api/requests/${r.id}/pack?format=manifest`} target="_blank" rel="noopener">Manifest</a>
         </p>
       )}
-      {r.editable && <Submit r={r} mode={d.mode} act={act} />}
+      {r.editable && !(r.school && r.school.blockers.length) && <Submit r={r} mode={d.mode} act={act} />}
       {r.status === "SUBMITTED" && !r.acknowledgedAt && (r.mine || r.editable) && (
         <Button size="sm" variant="secondary" onClick={() => void act({ action: "acknowledge", id: r.id }, "Acknowledgement recorded (reported by you).")}>
           The council has acknowledged it
@@ -253,14 +265,14 @@ function FamilyInformed({ r, act }: { r: Req; act: (b: Record<string, unknown>, 
   const [view, setView] = useState(r.familyView ?? "NOT_ASKED");
   return (
     <fieldset className="space-y-1 rounded-md border border-[var(--line)] p-2">
-      <legend className="font-medium">The family&apos;s view (does not stop the request)</legend>
+      <legend className="font-medium">The family&apos;s view (the council is told only once they agree, unless the school has turned this off)</legend>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={informed} onChange={(e) => setInformed(e.target.checked)} /> The parent or young person has been told
       </label>
       <input type="date" className={field} value={at} onChange={(e) => setAt(e.target.value)} aria-label="Date told" />
       <select className={field} value={view} onChange={(e) => setView(e.target.value)} aria-label="Their view">
         <option value="AGREES">They agree</option>
-        <option value="DISAGREES">They do not agree (the council will be told)</option>
+        <option value="DISAGREES">They do not agree</option>
         <option value="NOT_ASKED">Not yet asked</option>
       </select>
       <Button size="sm" variant="secondary" onClick={() => void act({ action: "save", id: r.id, familyInformed: informed, ...(at ? { familyInformedAt: at } : {}), familyView: view }, "Family's view saved.")}>
@@ -285,6 +297,46 @@ function Invite({ r, people, act }: { r: Req; people: Person[]; act: (b: Record<
       <Button size="sm" variant="secondary" disabled={!who} onClick={() => void act({ action: "invite", id: r.id, userId: who }, "Invitation sent.")}>
         Invite
       </Button>
+    </div>
+  );
+}
+
+/**
+ * 360 feedback (video 11): the school builds the request in school, asks everyone around the child for their
+ * evidence, ticks the guide's pre-submission checks, and only then sends it to the council.
+ */
+function SchoolGate({ r, act }: { r: Req; act: (b: Record<string, unknown>, ok: string | null) => Promise<boolean> }) {
+  const g = r.school!;
+  return (
+    <div className="space-y-2 rounded-md border border-[var(--line)] p-2">
+      <p className="font-medium">Before this goes to the council</p>
+      <p className="text-xs text-[var(--ink-muted)]">
+        The council sees nothing until the evidence is collated and the parent agrees.{" "}
+        {g.contributorsNotifiedAt ? `The family and staff working with the child were asked for their evidence on ${g.contributorsNotifiedAt.slice(0, 10)}.` : "No one has been asked for evidence yet."}
+      </p>
+      <Button size="sm" variant="secondary" onClick={() => void act({ action: "askEvidence", id: r.id }, "The family and staff working with the child have been emailed to ask for their evidence.")}>
+        {g.contributorsNotifiedAt ? "Remind everyone to send evidence" : "Ask everyone for evidence"}
+      </Button>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium">Pre-submission checks</legend>
+        {g.checks.map((c) => (
+          <label key={c.key} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={c.done} onChange={(e) => void act({ action: "save", id: r.id, preSubmit: { [c.key]: e.target.checked } }, null)} /> {c.label}
+          </label>
+        ))}
+      </fieldset>
+      {g.blockers.length > 0 ? (
+        <div className="text-sm">
+          <p>Still to do before it can be sent:</p>
+          <ul className="list-disc pl-5">
+            {g.blockers.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-sm">Everything is in place. It can now be sent to the council.</p>
+      )}
     </div>
   );
 }

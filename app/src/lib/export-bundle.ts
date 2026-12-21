@@ -15,7 +15,7 @@ export const BUNDLE_FORMAT = "esend-record-bundle/1";
 const PUPIL_TABLES = [
   "ehcpVersion", "provisionItem", "outcome", "expectedSession", "deliveryRecord", "observation", "comment", "report",
   "concern", "actionItem", "pupilVoice", "aboutMeProfile", "consentRecord", "accessBlock", "pupilAssignment",
-  "parentPupilLink", "dualRegistration", "reviewPack", "reviewQuestionnaire", "planAmendmentDraft", "amendmentResponse", "amendmentConsultation", "caseHold", "outcomeStep", "breakGlassAccess", "accessChangeRequest", "dataComplaint", "reviewInvitation", "earlyReviewRequest", "recordHold", "safeguardingShare", "providerNote", "fullRecordGrant", "sarRequest", "attachment", "councilEvent", "sendCase", "assessmentRequest", "graduatedCycle", "familyView", "attainmentSummary", "laLetter", "documentRequest", "adviceRequest", "adviceVersion", "caseLink", "chronologyEntry",
+  "parentPupilLink", "dualRegistration", "reviewPack", "reviewReportComment", "reviewQuestionnaire", "planAmendmentDraft", "amendmentResponse", "amendmentConsultation", "caseHold", "outcomeStep", "breakGlassAccess", "accessChangeRequest", "dataComplaint", "reviewInvitation", "earlyReviewRequest", "recordHold", "safeguardingShare", "providerNote", "fullRecordGrant", "sarRequest", "attachment", "councilEvent", "sendCase", "assessmentRequest", "graduatedCycle", "familyView", "attainmentSummary", "laLetter", "documentRequest", "adviceRequest", "adviceVersion", "caseLink", "chronologyEntry", "safeguardingNotification", "supportClaim",
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -37,7 +37,7 @@ function csv(rows: Row[]) {
 export function isRestrictedRow(t: string, r: Row) {
   if (r.sensitivity === "S4") return true;
   // R3 and R7: holds and safeguarding sharing decisions are safeguarding records too.
-  if (t === "recordHold" || t === "safeguardingShare") return true;
+  if (t === "recordHold" || t === "safeguardingShare" || t === "safeguardingNotification") return true;
   return t === "concern" && r.type === "SAFEGUARDING_ROUTE";
 }
 

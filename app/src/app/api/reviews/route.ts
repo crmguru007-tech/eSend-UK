@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { councilFor, councilModeForPupil, laScreensEnabled } from "@/lib/council";
 import { notify } from "@/lib/notify";
 import { getSessionUser, type SessionUser } from "@/lib/auth";
-import { computeStatutoryDates, createReviewPack, freezePack, refreshContributionStatuses, sendQuestionnaires } from "@/lib/reviews";
+import { computeStatutoryDates, createReviewPack, refreshContributionStatuses, sendQuestionnaires } from "@/lib/reviews";
+import { circulate, lockOnSend, readyToSend, receiveAsAddendum, signOffReport } from "@/lib/review-workflow";
 import { prisma } from "@/lib/db";
 import { AuthzError, PROFESSIONAL_ROLES, requirePupilAccess, requireReviewPackAccess, withAuthz } from "@/lib/authz";
 import { isParentPool } from "@/lib/rbac";
@@ -121,9 +122,13 @@ export async function POST(req: Request) {
       const c = await prisma.reviewContribution.findUnique({ where: { id: String(body.contributionId || "") } });
       if (!c) throw new AuthzError("NOT_FOUND", 404);
       const { pack } = await requireReviewPackAccess(user, c.reviewPackId, "home");
-      if (pack.status === "FROZEN") throw new AuthzError("PACK_FROZEN", 409);
       const text = cleanText(body.body, 20_000);
       if (!text) throw new AuthzError("BODY_REQUIRED", 400);
+      // 360 feedback (video 6): after the pack has gone out, a late document is issued as a marked addendum.
+      if (pack.status === "FROZEN") {
+        await receiveAsAddendum(user, c.id, text);
+        return NextResponse.json({ ok: true, addendum: true });
+      }
       await prisma.reviewContribution.update({ where: { id: c.id }, data: { body: text, status: "RECEIVED", receivedAt: new Date(), submittedById: user.id } });
       return NextResponse.json({ ok: true });
     }
@@ -135,7 +140,9 @@ export async function POST(req: Request) {
         await refreshContributionStatuses(pack.id);
         return NextResponse.json({ ok: true });
       case "freeze": {
-        const frozen = await freezePack(pack.id);
+        // 360 feedback (video 6): confirm the redaction and permissions check, lock a dated version and log who
+        // received it. { redactionChecked: true }
+        const frozen = await circulate(user, pack.id, body);
         await audit(pupil.tenantId, pack.id, "REVIEW_FROZEN");
         return NextResponse.json({ pack: frozen });
       }
@@ -214,12 +221,18 @@ export async function POST(req: Request) {
         if (!["SENCO", "HEADTEACHER"].includes(user.role)) throw new AuthzError("FORBIDDEN", 403);
         if (!pack.meetingRecordJson || !pack.heldAt) throw new AuthzError("MEETING_NOT_RECORDED", 409);
         if (pack.reportSentAt) throw new AuthzError("REPORT_ALREADY_SENT", 409);
+        // 360 feedback (video 6): the report is drafted, out for comment, and signed off by the headteacher (or
+        // their delegate) before it goes. The headteacher can sign off and send in one step once comments close.
+        if (!readyToSend(pack)) {
+          if (user.role !== "HEADTEACHER") throw new AuthzError("REPORT_NOT_SIGNED_OFF", 409);
+          await signOffReport(user, pack.id);
+        }
         const invited = await prisma.reviewContribution.findMany({ where: { reviewPackId: pack.id } });
         const recipients = await reportRecipients(pupil.id, pupil.tenantId, invited.map((c) => c.contributorUserId));
         const now = new Date();
         const updated = await prisma.reviewPack.update({
           where: { id: pack.id },
-          data: { reportSentAt: now, reportSentById: user.id, reportRecipientsJson: recipients.map((r) => ({ name: r.name, role: r.role })) },
+          data: { reportSentAt: now, reportSentById: user.id, reportRecipientsJson: recipients.map((r) => ({ id: r.id, name: r.name, role: r.role })), ...lockOnSend(pack, now) },
         });
         await notify(recipients.map((r) => r.id), "review", "An annual review report has been sent", `/app/pupils/${pupil.id}`);
         await audit(pupil.tenantId, pack.id, "REVIEW_REPORT_SENT", { recipients: recipients.length });

@@ -141,7 +141,7 @@ export function GapsAndActions({ pupilId, gaps }: { pupilId: string; gaps: Gap[]
                 {a.escalated && a.status === "OPEN" && <Badge tone="danger">escalated</Badge>}
                 {!a.escalated && a.status === "OPEN" && (
                   <Button size="sm" variant="ghost" onClick={() => update(a.id, { escalated: true })}>
-                    Escalate
+                    Escalate to the SENCo and SLT lead
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => update(a.id, { status: a.status === "DONE" ? "OPEN" : "DONE" })}>

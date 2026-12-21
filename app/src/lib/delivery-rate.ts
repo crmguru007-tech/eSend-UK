@@ -20,7 +20,7 @@ export function termFor(d: Date): Term {
 
 /** Reason groups shown to everyone (story N4). */
 export const GAP_GROUPS = {
-  CHILD_ABSENT: "Child absent",
+  CHILD_ABSENT: "Missed due to absence",
   CHILD_UNABLE: "Child unable or refused",
   STAFF_ABSENT: "Staff absent or redeployed",
   EXTERNAL: "External service did not provide it",
@@ -57,6 +57,12 @@ export type ItemRate = {
   text: string;
   /** N6: missed sessions later made up (counted once, as delivered). */
   recovered: number;
+  /**
+   * 360 feedback (videos 4 and 5): sessions missed because the child was absent. They are recorded as
+   * "missed due to absence" and counted as delivered, because the absence is not the school's doing and the
+   * school has no duty to make them up. `madeUp` says how many the school chose to deliver later anyway.
+   */
+  absence: { count: number; madeUp: number };
   gaps: { group: GapGroup; label: string; count: number }[];
 };
 
@@ -64,6 +70,16 @@ export function rateText(delivered: number, expected: number) {
   if (!expected) return "No sessions expected yet this term";
   return `${delivered} of ${expected} session${expected === 1 ? "" : "s"} (${Math.round((delivered / expected) * 100)}%)`;
 }
+
+/** "2 missed through absence (counted as delivered), 1 of them made up later" */
+export function absenceText(a: { count: number; madeUp: number }) {
+  if (!a.count) return "";
+  const made = a.madeUp ? `, ${a.madeUp} of them delivered later` : "";
+  return `${a.count} missed through absence (counted as delivered${made})`;
+}
+
+/** A session missed because the child was absent: not counted against the school (360 feedback). */
+export const isAbsence = (r: { status: string; reason: string | null }) => r.reason === "PUPIL_ABSENT" && r.status === "MISSED";
 
 type Session = { id: string; provisionItemId: string; status: string };
 type Record_ = { expectedSessionId: string | null; status: string; reason: string | null; approvalStatus: string; makesUpSessionId?: string | null };
@@ -76,12 +92,21 @@ export function computeRates(items: { id: string; itemRef: string }[], sessions:
     const mine = sessions.filter((s) => s.provisionItemId === item.id);
     let delivered = 0;
     let recovered = 0;
+    const absence = { count: 0, madeUp: 0 };
     const counts = new Map<GapGroup, number>();
     const add = (g: GapGroup) => counts.set(g, (counts.get(g) ?? 0) + 1);
     for (const s of mine) {
       const r = bySession.get(s.id);
       const makeUp = madeUp.get(s.id);
-      if ((!r || !COUNTS_AS_DELIVERED.has(r.status)) && makeUp && (!publishedOnly || PUBLISHED.has(makeUp.approvalStatus))) {
+      const visible = (x: Record_) => !publishedOnly || PUBLISHED.has(x.approvalStatus);
+      if (r && visible(r) && isAbsence(r)) {
+        // Missed through absence: counted as delivered, and shown as such; a later make-up is noted, not counted twice.
+        delivered++;
+        absence.count++;
+        if (makeUp && visible(makeUp)) absence.madeUp++;
+        continue;
+      }
+      if ((!r || !COUNTS_AS_DELIVERED.has(r.status)) && makeUp && visible(makeUp)) {
         delivered++;
         recovered++;
         continue;
@@ -105,8 +130,9 @@ export function computeRates(items: { id: string; itemRef: string }[], sessions:
       expected,
       delivered,
       percent: expected ? Math.round((delivered / expected) * 100) : null,
-      text: rateText(delivered, expected) + (recovered ? `, ${recovered} made up` : ""),
+      text: rateText(delivered, expected) + (recovered ? `, ${recovered} made up` : "") + (absence.count ? `, including ${absenceText(absence)}` : ""),
       recovered,
+      absence,
       gaps: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([group, count]) => ({ group, label: GAP_GROUPS[group], count })),
     };
   });

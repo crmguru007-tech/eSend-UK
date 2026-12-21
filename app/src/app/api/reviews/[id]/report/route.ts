@@ -37,6 +37,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       adviceReceived: contributions.filter((c) => c.status === "RECEIVED").map((c) => ({ from: c.contributor, receivedAt: c.receivedAt?.toISOString() ?? null })),
       decision: pack.laDecision ? { decision: pack.laDecision, at: pack.laDecisionAt?.toISOString() ?? null, note: pack.laDecisionNote } : null,
     });
+    // 360 feedback (video 6): the report as drafted and signed off, its version and lock time, and the family's
+    // and professionals' comments alongside it (they never change the report).
+    if (pack.reportBody) {
+      blocks.unshift({ h: 2, text: `Report${pack.reportVersion ? ` (version ${pack.reportVersion}${pack.reportLockedAt ? `, locked ${pack.reportLockedAt.toISOString().slice(0, 16).replace("T", " ")}` : ""})` : " (draft)"}` }, ...pack.reportBody.split(/\n{2,}/).map((p) => ({ p })));
+    }
+    const comments = await prisma.reviewReportComment.findMany({ where: { reviewPackId: pack.id }, orderBy: { createdAt: "asc" } });
+    if (comments.length) {
+      blocks.push({ h: 2, text: "Comments on the draft (recorded alongside the report)" });
+      blocks.push({ table: { headers: ["From", "Date", "Comment"], rows: comments.map((c) => [c.authorName + (c.late ? " (late)" : ""), c.createdAt.toISOString().slice(0, 10), c.body]) } });
+    }
     const title = "Annual review report";
     const format = new URL(req.url).searchParams.get("format") === "docx" ? "docx" : "html";
     await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "REVIEW_REPORT_EXPORTED", entityType: "ReviewPack", entityId: pack.id, after: { format } });

@@ -156,6 +156,14 @@ model User {
   /// R1: named designated safeguarding lead (or deputy) at their school. Safeguarding concerns route to them
   /// and only they read restricted safeguarding (S4) content.
   designatedSafeguardingLead    Boolean            @default(false)
+  /// 360 feedback (videos 4 and 7): the senior leadership team member who manages the SEND department.
+  /// Overdue actions and escalations go to the SENCo and this person first, and to the headteacher only if
+  /// they are not acted on. Kept separate from the headteacher and the safeguarding lead.
+  sltSendLead                   Boolean            @default(false)
+  /// 360 feedback (video 10): the Registered Care Manager of a social care provider (the provider's
+  /// equivalent of the school's safeguarding lead and headteacher). Safeguarding concerns raised by the
+  /// provider's staff go to them, and only they notify the council, CQC, the police and others.
+  registeredCareManager         Boolean            @default(false)
   createdAt                     DateTime           @default(now())
   updatedAt                     DateTime           @updatedAt
   sessions                      Session[]
@@ -573,6 +581,12 @@ model ActionItem {
   dueDate      DateTime
   status       String   @default("OPEN")
   escalated    Boolean  @default(false)
+  /// 360 feedback: when the action was escalated (by hand, or by becoming overdue) to the SENCo and the SLT
+  /// lead for SEND; when the SLT lead acted on it; and when it went on to the headteacher because they had not.
+  escalatedAt     DateTime?
+  sltActedAt      DateTime?
+  sltActedById    String?
+  headEscalatedAt DateTime?
   /// O12: an action agreed at a review meeting.
   reviewPackId String?
   createdAt    DateTime @default(now())
@@ -624,6 +638,28 @@ model ReviewPack {
   meetingLink          String?
   /// O10: this review was brought forward (an early or interim review).
   earlyReviewRequestId String?
+  /// 360 feedback (video 6): the note-taker is a role on each review (the SENCo by default, or someone else,
+  /// such as the council's officer when the council runs the review).
+  noteTakerUserId      String?
+  /// Before the pack goes out: someone confirmed it was checked for what must not be shared (safeguarding
+  /// records, third-party details, a separated parent's address). Then the dated version is locked and
+  /// who it went to is logged.
+  redactionCheckedAt   DateTime?
+  redactionCheckedById String?
+  circulatedToJson     Json?
+  /// The report is a separate document from the meeting notes: drafted by the SENCo, out for comment (comment
+  /// only) for a short window, signed off by the headteacher or their delegate, then sent and locked.
+  /// DRAFT | OUT_FOR_COMMENT | SIGNED_OFF | SENT
+  reportStatus         String?
+  reportBody           String?
+  commentWindowEndsAt  DateTime?
+  signOffDelegateId    String?
+  signedOffById        String?
+  signedOffAt          DateTime?
+  reportLockedAt       DateTime?
+  reportVersion        Int                  @default(0)
+  /// Earlier sent versions: [{ version, body, lockedAt, correctedBecause }]
+  reportVersionsJson   Json?
   createdById          String?
   createdAt            DateTime             @default(now())
   contributions        ReviewContribution[]
@@ -643,6 +679,29 @@ model ReviewContribution {
   /// The account invited to write it (a linked parent or a professional), if they have one.
   contributorUserId String?
   submittedById     String?
+  /// 360 feedback (video 6): the child's views in their own accessible format, and how they were gathered.
+  /// SYMBOLS | AUDIO | SCRIBED | DRAWING | WRITTEN | CONVERSATION | OTHER
+  viewsFormat       String?
+  howGathered       String?
+  /// Received after the pack was circulated: issued as a marked addendum, not folded into the locked pack.
+  addendum          Boolean    @default(false)
+}
+
+/// 360 feedback (video 6): comments on the draft review report from the family and professionals. They never
+/// change the report; they sit alongside it (a parent who disagrees has their view recorded next to the school's).
+model ReviewReportComment {
+  id           String   @id @default(cuid())
+  reviewPackId String
+  pupilId      String
+  authorUserId String
+  authorName   String
+  authorRole   String
+  body         String
+  /// Sent after the comment window closed: still attached, marked late.
+  late         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([reviewPackId])
 }
 
 model Concern {
@@ -662,8 +721,11 @@ model Concern {
   legalHold    Boolean   @default(false)
   /// Q1: sensitivity class. Safeguarding concerns are always S4.
   sensitivity  String    @default("S1")
-  /// R1: who the concern was routed to: { dsl: [userIds], caseOfficers: [userIds], frontDoorEmailed: bool, noDslNamed: bool }.
+  /// R1: who the concern was routed to: { dsl: [userIds], heads: [userIds], careManagers: [userIds], noDslNamed: bool }.
   routingJson  Json?
+  /// 360 feedback (video 10): a concern raised by a social care provider's staff belongs to that provider
+  /// and goes to its Registered Care Manager, not to the school.
+  providerOrgId String?
   createdAt    DateTime  @default(now())
 }
 
@@ -995,6 +1057,9 @@ model Attachment {
   /// N8: outcomes and provision items this evidence shows (ids).
   outcomeIdsJson         Json?
   provisionIdsJson       Json?
+  /// 360 feedback (video 11): the graduated approach item this evidences, "cycleId:rowIndex"
+  /// (or "cycleId" for the cycle as a whole).
+  graduatedRef           String?
   createdAt              DateTime  @default(now())
 
   @@index([pupilId, kind])
@@ -1176,6 +1241,11 @@ model AssessmentRequest {
   possibleDuplicatesJson Json?
   /// T20 (R8): a new request after a refusal links to the earlier one and says what is new
   previousRequestId      String?
+  /// 360 feedback (video 11): when the people around the child were asked to send their evidence
+  contributorsNotifiedAt DateTime?
+  /// 360 feedback (video 11): the school's pre-submission checklist (from the EHC request guide):
+  /// { key: { done: boolean, by, at } }
+  preSubmitJson          Json?
   /// T10 (R6): referral outcome as the referrer may see it: CONSIDERING | NOT_PROCEEDING | CONVERTED
   referralOutcome        String?
   /// T12: the LA directory entry the requester confirmed
@@ -1517,6 +1587,16 @@ model ReviewInvitation {
   lateReason        String?
   /// O2: advance notice to health and other advisers (default 6 weeks before the meeting).
   earlyNoticeSentAt DateTime?
+  /// 360 feedback (video 6): the legal duties are to invite and to seek advice, not to secure attendance, so
+  /// the three are tracked separately. Advice: NOT_REQUESTED | REQUESTED | RECEIVED | NIL_RETURN (asked, no
+  /// reply or nothing to add) | NOT_KNOWN (the service does not know the child). OVERDUE is worked out.
+  adviceStatus      String    @default("NOT_REQUESTED")
+  adviceRequestedAt DateTime?
+  adviceDueBy       DateTime?
+  adviceReceivedAt  DateTime?
+  adviceNote        String?
+  /// ATTENDED | SENT_APOLOGIES | DID_NOT_ATTEND, recorded after the meeting.
+  attendance        String?
   createdAt         DateTime  @default(now())
 
   @@index([reviewPackId])
@@ -1673,4 +1753,46 @@ model SettingChange {
   decisionNote String?
 
   @@index([tenantId, status])
+}
+
+/// 360 feedback (video 10): who outside the school or provider was told about a safeguarding concern.
+/// Only the school's safeguarding lead or headteacher (or a provider's Registered Care Manager) records these,
+/// because only they send anything outside. Each body has a date and reference, or the reason it was not told.
+model SafeguardingNotification {
+  id           String    @id @default(cuid())
+  concernId    String
+  pupilId      String
+  tenantId     String
+  /// The school or provider organisation that made the decision.
+  orgId        String
+  /// LA_CHILDRENS_SERVICES | LA_ADULT_SAFEGUARDING | LADO | CQC | POLICE | DBS | COMMISSIONER | FAMILY_ADVOCATE | OTHER
+  body         String
+  /// NOTIFIED | NOT_NOTIFIED
+  decision     String
+  notifiedAt   DateTime?
+  reference    String?
+  reason       String?
+  recordedById String
+  recordedAt   DateTime  @default(now())
+
+  @@index([concernId])
+  @@index([pupilId])
+}
+
+/// 360 feedback (video 1): a teaching assistant says which pupils they are supporting in a session. One TA can
+/// pick several pupils, including those of a colleague they are covering for; the pupil's timetable then shows
+/// who supported them.
+model SupportClaim {
+  id                String   @id @default(cuid())
+  tenantId          String
+  userId            String
+  pupilId           String
+  expectedSessionId String
+  /// Set when the TA picked the session while covering for this colleague.
+  coveringForUserId String?
+  createdAt         DateTime @default(now())
+
+  @@unique([expectedSessionId, userId])
+  @@index([userId, createdAt])
+  @@index([pupilId])
 }

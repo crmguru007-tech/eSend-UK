@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/auth";
 import { createFakePrisma } from "./fake-prisma";
 import { seedTwoSchools } from "./tenant-fixture";
+import { readyToSend } from "./request-ready";
 
 const db = createFakePrisma();
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -144,7 +145,7 @@ describe("a school request to an LA off eSEND (T8, T13, T14, T15, T17)", () => {
     return r.id as string;
   }
 
-  it("records the family's disagreement without blocking, and builds a pack that leaves restricted items out", async () => {
+  it("records the family's disagreement, and builds a pack that leaves restricted items out", async () => {
     const id = await schoolDraft();
     db.attachment.rows.push(
       { id: "f1", pupilId: "jamie", tenantId: "schoolA", filename: "salt-report.pdf", kind: "EVIDENCE", fileType: "pdf", checksum: "abc", sensitivity: "S1", hiddenAt: null, createdAt: new Date("2026-10-01") },
@@ -168,6 +169,13 @@ describe("a school request to an LA off eSEND (T8, T13, T14, T15, T17)", () => {
   it("needs the channel, recipient and a tracking reference for post, then shows the family the tracker and chases", async () => {
     const id = await schoolDraft();
     as(u.sencoA);
+    // 360 feedback (video 11): the council hears nothing until the evidence is collated and the parent agrees.
+    const blocked = await (await act({ action: "submit", id, confirm: true })).json();
+    expect(blocked.error).toBe("NOT_READY_TO_SEND");
+    expect(blocked.blockers[0]).toContain("parent or carer has not yet agreed");
+    expect(blocked.blockers.some((b: string) => b.startsWith("Pre-submission checks not ticked"))).toBe(true);
+    expect(db.councilEvent.rows).toHaveLength(0);
+    expect((await act(readyToSend(id))).status).toBe(200);
     expect((await (await act({ action: "submit", id, confirm: true })).json()).error).toBe("CHANNEL_REQUIRED");
     expect((await (await act({ action: "submit", id, confirm: true, channel: "POST", recipient: "SEN Team, LA One" })).json()).error).toBe("TRACKING_REFERENCE_REQUIRED");
     const sentAt = new Date(Date.now() - 10 * 86_400_000).toISOString();

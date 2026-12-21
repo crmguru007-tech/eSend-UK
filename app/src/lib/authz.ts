@@ -39,7 +39,18 @@ export async function limitedView(user: Pick<SessionUser, "id" | "role">, pupilI
 }
 
 export const HOME_LEAD_ROLES: Role[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "DPO"];
-const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN"];
+const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN", "HEADTEACHER"];
+
+/** 360 feedback (video 2): may this role load plans for this school, under the school's own choice? */
+export async function planLoaderAllowed(role: Role, schoolId: string) {
+  if (role === "SENCO") return true;
+  const { getSettings } = await import("./settings");
+  const s = await getSettings(schoolId);
+  if (role === "SCHOOL_ADMIN") return s.planLoadSchoolAdmin === 1;
+  if (role === "HEADTEACHER") return s.planLoadHeadteacher === 1;
+  if (role === "LA_USER" || role === "LA_ADMIN") return s.planLoadCouncil === 1;
+  return false;
+}
 
 export class AuthzError extends Error {
   constructor(
@@ -139,6 +150,8 @@ export async function requirePupilAccess(
   // Local authority: only pupils at schools in its own area; may read and work on the plan.
   if (isLaRole(user.role)) {
     if (mode !== "read" && mode !== "plan") throw forbidden();
+    // 360 feedback (video 2): the council sends plans straight in only where the school allows it.
+    if (mode === "plan" && !(await planLoaderAllowed(user.role, pupil.tenantId))) throw forbidden("SCHOOL_DOES_NOT_ALLOW");
     if (!(await inPupilsLa(user, pupil))) {
       // Q12: emergency safeguarding access to a child outside the council's area, read only.
       if (mode === "read" && (await activeGrant(user.id, pupilId))) return pupil;
@@ -149,6 +162,7 @@ export async function requirePupilAccess(
 
   if (mode === "plan") {
     if (!canImportPlan(user.role) || !PLAN_SCHOOL_ROLES.includes(user.role) || !home) throw forbidden();
+    if (!(await planLoaderAllowed(user.role, pupil.tenantId))) throw forbidden("SCHOOL_DOES_NOT_ALLOW");
     return pupil;
   }
 
