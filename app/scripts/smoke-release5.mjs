@@ -115,6 +115,9 @@ async function main() {
   check("T13: with no uploaded files it is PDF/A-2b", pk.headers.get("x-esend-pdfa") === "2b", pk.headers.get("x-esend-pdfa"));
   const list = await who.senco.get(`/api/requests?pupilId=${p2.id}`);
   check("T14: secure email is offered to the published gov.uk address", list.json?.requests?.[0]?.secureEmail?.to === "sen.requests@anytown.gov.uk", JSON.stringify(list.json?.requests?.[0]?.secureEmail));
+  const early = await who.senco.post("/api/requests", { action: "sendSecure", id: rid, confirm: true });
+  check("360 (video 11): not sent until collated and agreed with the parent", early.json?.error === "NOT_READY_TO_SEND", JSON.stringify(early.json).slice(0, 160));
+  await who.senco.post("/api/requests", { action: "save", id: rid, familyInformed: true, familyInformedAt: new Date().toISOString().slice(0, 10), familyView: "AGREES", evidence: Object.fromEntries(["request", "consent", "childViews", "parentViews", "ypViews", "apdr", "files", "provisionMap", "attainment", "earlyYears", "post16", "behaviour", "healthcarePlan", "earlyHelp", "ep", "salt", "ot", "paediatric", "camhs", "chronology", "homeEvidence"].map((k) => [k, { status: "HELD_ELSEWHERE" }])), preSubmit: { metParent: true, whyNotOrdinary: true, docsDated: true, adviceFollowed: true } });
   const send = await who.senco.post("/api/requests", { action: "sendSecure", id: rid, confirm: true });
   const att = relay[0]?.body?.attachments?.[0];
   check("T14: eSEND sends it with TLS required and the PDF attached", send.status === 200 && relay.length === 1 && relay[0].body.requireTls === true && Buffer.from(att?.contentBase64 ?? "", "base64").subarray(0, 5).toString() === "%PDF-", String(send.status));

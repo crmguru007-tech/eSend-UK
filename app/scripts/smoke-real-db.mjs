@@ -132,7 +132,7 @@ async function main() {
   check("senco creates review", ok2(r), `${r.status} ${r.text.slice(0, 200)}`);
   const packId = r.json?.pack?.id ?? r.json?.id;
   if (packId) {
-    r = await s.post("/api/reviews", { action: "freeze", packId });
+    r = await s.post("/api/reviews", { action: "freeze", packId, redactionChecked: true });
     check("senco circulates review", ok2(r), `${r.status} ${r.text.slice(0, 200)}`);
     for (const f of ["docx", "html"]) {
       const e = await s.get(`/api/reviews/${packId}/export?format=${f}`);

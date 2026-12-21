@@ -124,6 +124,12 @@ async function main() {
   check("family cannot open the report before it is sent", parentEarly.status === 403, String(parentEarly.status));
   const preview = await who.senco.get(`/api/reviews/${packId}/report?format=docx`);
   check("SENCo previews the report as Word", preview.status === 200, String(preview.status));
+  // 360 feedback (video 6): draft from the notes, comments for 3 working days, the head signs off, then send.
+  await who.senco.post(`/api/reviews/${packId}/workflow`, { action: "draft" });
+  await who.senco.post(`/api/reviews/${packId}/workflow`, { action: "openComments" });
+  await db.reviewPack.update({ where: { id: packId }, data: { commentWindowEndsAt: new Date(Date.now() - 1000) } });
+  const signed = await who.head.post(`/api/reviews/${packId}/workflow`, { action: "signOff" });
+  check("head signs off the report after the comment window", ok2(signed), `${signed.status} ${signed.text.slice(0, 200)}`);
   const sent = await who.senco.post("/api/reviews", { action: "sendReport", packId });
   check("report sent (O7)", ok2(sent) && sent.json.recipients >= 2, JSON.stringify(sent.json).slice(0, 200));
   const parentReport = await who.parent.get(`/api/reviews/${packId}/report?format=html`);
@@ -159,7 +165,8 @@ async function main() {
   const fd = await who.laadmin.put("/api/la/safeguarding-contact", { email: "mash@council.test" });
   check("LA sets its front door email", ok2(fd), String(fd.status));
   const raised = await who.parent.post("/api/concerns", { pupilId, type: "SAFEGUARDING_ROUTE", body: "Worried about bruises" });
-  check("family raises a safeguarding concern", ok2(raised) && raised.json.routed.safeguardingLeads === 2 /* the seeded head and the teacher just named */ && raised.json.routed.frontDoor === true, JSON.stringify(raised.json).slice(0, 200));
+  // 360 feedback (video 10): the seeded DSL, the teacher just named and the head; nothing to the council.
+  check("family raises a safeguarding concern", ok2(raised) && raised.json.routed.safeguardingLeads === 2 && raised.json.routed.headteachers === 1 && raised.json.routed.outsideTheSchool === 0, JSON.stringify(raised.json).slice(0, 200));
   const sencoSees = (await who.senco.get(`/api/concerns?pupilId=${pupilId}`)).json.concerns.some((c) => c.type === "SAFEGUARDING_ROUTE");
   const dslSees = (await who.teacher.get(`/api/concerns?pupilId=${pupilId}`)).json?.concerns?.some((c) => c.type === "SAFEGUARDING_ROUTE");
   check("only the safeguarding lead sees it (S4)", !sencoSees && dslSees === true, `senco=${sencoSees} dsl=${dslSees}`);

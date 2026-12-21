@@ -102,12 +102,13 @@ async function main() {
   const taPanel = await who.ta.get(`/api/pupils/${jamie.id}/safeguarding-admin`);
   check("a TA cannot open the safeguarding records panel", taPanel.status === 403, String(taPanel.status));
 
-  // R4: about an adult, to the LADO; about the head, never to the head.
+  // R4: about an adult, flagged for a LADO referral by the DSL (360 feedback, video 10); about the head, never to the head.
   await who.laadmin.put("/api/la/safeguarding-contact", { kind: "lado", email: "lado@council.test" });
   const adult = await who.ta.post("/api/concerns", { pupilId: jamie.id, type: "SAFEGUARDING_ROUTE", body: "Smoke: concern about an adult", aboutAdult: true, aboutHeadteacher: true });
   check("concern about the head is raised", ok2(adult), `${adult.status} ${adult.text.slice(0, 120)}`);
   const lado = await db.emailOutbox.findFirst({ where: { toEmail: "lado@council.test", template: "ladoReferral" } });
-  check("the LADO is emailed (R4)", Boolean(lado));
+  const adultRow = await db.concern.findUnique({ where: { id: adult.json?.concern?.id ?? "" } });
+  check("the LADO is not emailed automatically; a referral is flagged for the DSL (R4, 360 video 10)", !lado && adultRow?.routingJson?.ladoReferralNeeded === true);
   const headList = await who.head.get(`/api/concerns?pupilId=${jamie.id}`);
   check("the head does not see a concern about the head", ok2(headList) && !(headList.json?.concerns ?? []).some((c) => c.id === adult.json?.concern?.id), String(headList.status));
 

@@ -187,6 +187,8 @@ async function main() {
   const r4 = await who.senco.post("/api/requests", { action: "create", pupilId: aisha.id, route: "R4" });
   const rid = r4.json?.request?.id;
   await who.senco.post("/api/requests", { action: "save", id: rid, sections: { needs: "Reading", why: "Slow progress" }, familyInformed: true, familyInformedAt: day(-3), familyView: "AGREES" });
+  // 360 feedback (video 11): collated and agreed before it goes to the council.
+  await who.senco.post("/api/requests", { action: "save", id: rid, familyInformed: true, familyInformedAt: new Date().toISOString().slice(0, 10), familyView: "AGREES", evidence: Object.fromEntries(["request", "consent", "childViews", "parentViews", "ypViews", "apdr", "files", "provisionMap", "attainment", "earlyYears", "post16", "behaviour", "healthcarePlan", "earlyHelp", "ep", "salt", "ot", "paediatric", "camhs", "chronology", "homeEvidence"].map((k) => [k, { status: "HELD_ELSEWHERE" }])), preSubmit: { metParent: true, whyNotOrdinary: true, docsDated: true, adviceFollowed: true } });
   const sent = await who.senco.post("/api/requests", { action: "submit", id: rid, confirm: true, channel: "SECURE_EMAIL", recipient: "SEN Team", sentAt: day(-2) });
   check("school records the request as sent off eSEND", ok2(sent), `${sent.status} ${sent.text.slice(0, 120)}`);
   const noDate = await who.senco.post("/api/requests/letters", { requestId: rid, kind: "ACKNOWLEDGEMENT" });
