@@ -66,7 +66,7 @@ export function seedTwoSchools(db: FakePrisma) {
     { id: "provBea", pupilId: "bea", tenantId: "schoolB", planVersionId: "planBea", itemRef: "F-001" }
   );
   db.outcome.rows.push({ id: "outJamie", pupilId: "jamie", tenantId: "schoolA", planVersionId: "planJamie" });
-  db.deliveryRecord.rows.push({ id: "drJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "taA", approvalStatus: "SUBMITTED", version: 1 });
+  db.deliveryRecord.rows.push({ id: "drJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "taA", status: "DELIVERED", approvalStatus: "SUBMITTED", version: 1 });
   db.concern.rows.push({ id: "conJamie", pupilId: "jamie", tenantId: "schoolA" });
   db.report.rows.push({ id: "repJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "sencoA" });
   db.reviewPack.rows.push({ id: "packJamie", pupilId: "jamie", tenantId: "schoolA" });
