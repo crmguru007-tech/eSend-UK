@@ -50,6 +50,22 @@ Demo login: `senco@school.test` / `Password123!` (the demo picker is on the logi
 3. `certbot --nginx -d <uat-domain> -d <demo-domain>`.
 4. In `uat.env` / `demo.env` set `APP_URL=https://<domain>`, then `docker compose up -d`.
 
+## Email
+
+Set `MAIL_PROVIDER=smtp` and the `SMTP_*` / `MAIL_FROM` values in `uat.env` and `demo.env`
+(any SMTP service: Brevo, Microsoft 365, Google). `MAIL_SEND_EVERY_SECONDS=60` sends queued emails
+every minute. Add the provider's SPF and DKIM records for the sending domain in DNS, or mail lands in spam.
+The built-in demo accounts have made-up `.test` addresses, so emails only reach real people you invite.
+
+## Sign-in codes on demo accounts
+
+`DEMO_ACCOUNTS_MFA=false` loads the demo accounts without authenticator codes. For a database that was
+already seeded, turn them off once on the DB server:
+
+```bash
+docker exec esend-postgres psql -U postgres -d esend_demo -c "UPDATE \"User\" SET \"mfaEnabled\"=false, \"mfaSecret\"=NULL WHERE email LIKE '%.test';"
+```
+
 ## Updating
 
 ```bash
