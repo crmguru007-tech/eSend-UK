@@ -49,6 +49,10 @@ export default function PrivacyPage() {
         </table>
       </section>
       <p className="text-sm">
+        <Link className="underline" href="/policies">
+          Policies, cookies and company information
+        </Link>{" "}
+        ·{" "}
         <Link className="underline" href="/login">
           Back to sign in
         </Link>

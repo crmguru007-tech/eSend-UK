@@ -1,3 +1,4 @@
+import { writeAudit } from "./audit";
 import { NextResponse } from "next/server";
 import type { Pupil, Role } from "@prisma/client";
 import { prisma } from "./db";
@@ -110,13 +111,44 @@ async function activeGrant(userId: string, pupilId: string, now = new Date()) {
   return rows.some((r) => r.startsAt && r.endsAt && r.startsAt <= now && r.endsAt > now);
 }
 
+/** How often the same refused attempt (person, child, kind of access) is written to the audit log. */
+export const REFUSAL_LOG_WINDOW_MS = 10 * 60_000;
+
+/**
+ * Security (UK GDPR Article 32): a refused attempt to open or act on a child's record is logged, as views,
+ * changes and downloads are. The log entry is for the school, the DPO and the council; the person refused still
+ * gets the same answer as any other refusal, so a blocked adult cannot tell a block exists (A4).
+ */
+async function logRefusal(user: SessionUser, pupilId: string, mode: AccessMode, code: string, now = new Date()) {
+  try {
+    const pupil = await prisma.pupil.findUnique({ where: { id: pupilId }, select: { tenantId: true } });
+    if (!pupil) return;
+    const recent = await prisma.auditEvent.findFirst({
+      where: { action: "PUPIL_ACCESS_REFUSED", actorId: user.id, entityId: pupilId, createdAt: { gte: new Date(now.getTime() - REFUSAL_LOG_WINDOW_MS) } },
+    });
+    if (recent) return;
+    await writeAudit({ tenantId: pupil.tenantId, actorId: user.id, actorRole: user.role, action: "PUPIL_ACCESS_REFUSED", entityType: "Pupil", entityId: pupilId, after: { mode, reason: code } });
+  } catch {
+    // Logging must never turn a refusal into a different error.
+  }
+}
+
 export async function requirePupilAccess(
   user: SessionUser,
   pupilId: string,
   mode: AccessMode = "read"
 ): Promise<Pupil> {
+  try {
+    return await checkPupilAccess(user, pupilId, mode);
+  } catch (e) {
+    if (e instanceof AuthzError && e.status === 403 && pupilId && typeof pupilId === "string") await logRefusal(user, pupilId, mode, e.code);
+    throw e;
+  }
+}
+
+async function checkPupilAccess(user: SessionUser, pupilId: string, mode: AccessMode): Promise<Pupil> {
   if (mode === "full") {
-    const pupil = await requirePupilAccess(user, pupilId, "read");
+    const pupil = await checkPupilAccess(user, pupilId, "read");
     if (await limitedView(user, pupil.id)) throw forbidden("PROVIDER_LIMITED_VIEW");
     return pupil;
   }

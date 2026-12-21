@@ -31,6 +31,25 @@ export default function AccessibilityPage() {
         <p>If you need information in a different format, such as large print, easy read, a translation, or a paper copy of a plan or letter, ask the school&apos;s SENCo or the council&apos;s SEND team. We will consider your request and get back to you within 10 working days.</p>
         <p>You can also tell eSEND how you want to hear from us, and in which language, under Alerts when you are signed in.</p>
       </section>
+      <section className="space-y-2" id="adjustments">
+        <h2 className="text-xl font-semibold">Asking for a reasonable adjustment</h2>
+        <p>Under the Equality Act 2010, disabled people can ask for changes that make eSEND easier to use. You do not have to say what your disability is. For example, you can ask:</p>
+        <ul className="list-disc pl-6">
+          <li>for paper copies of plans, letters, review invitations and reports, sent by post</li>
+          <li>to give your views, or your child&apos;s, by phone or in a meeting instead of a form, with someone writing them down for you</li>
+          <li>for more time to respond, where the law allows the deadline to move</li>
+          <li>for an interpreter, a British Sign Language interpreter, large print or easy read</li>
+          <li>for someone you choose to help you, or to act for you</li>
+        </ul>
+        <p>Ask the school&apos;s SENCo or the council&apos;s SEND team, by phone, email or letter. The school or council keeps a note of the adjustment and makes sure everyone working with your family follows it. We will reply within 10 working days, and sooner if a statutory deadline is close.</p>
+        <p>
+          If you cannot get the help you need through the school or council, contact us using the details on{" "}
+          <Link className="underline" href="/policies#company">
+            Policies and company information
+          </Link>
+          .
+        </p>
+      </section>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">Enforcement procedure</h2>
         <p>
@@ -42,7 +61,7 @@ export default function AccessibilityPage() {
         <p>eSEND aims to meet the Web Content Accessibility Guidelines version 2.2 AA standard. This statement was prepared on 11 December 2026 and will be reviewed after the audit.</p>
       </section>
       <p className="text-sm">
-        <Link className="underline" href="/privacy">How we use information</Link> · <Link className="underline" href="/login">Sign in</Link>
+        <Link className="underline" href="/privacy">How we use information</Link> · <Link className="underline" href="/policies">Policies</Link> · <Link className="underline" href="/login">Sign in</Link>
       </p>
     </main>
   );
