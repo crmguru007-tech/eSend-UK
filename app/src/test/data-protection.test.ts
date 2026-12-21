@@ -42,7 +42,22 @@ describe("school settings (E6, E8, K6)", () => {
     as(headA());
     const bad = await settings.PUT(req({ reportMaxWords: 5, nonsense: 1 }, "PUT"));
     expect((await bad.json()).errors).toHaveLength(2);
-    expect((await settings.PUT(req({ reportMaxWords: 300, concernAckDays: 5, concernRespondDays: 20 }, "PUT"))).status).toBe(200);
+    // S3: timescales need a reason and a council admin's sign-off before they apply.
+    expect((await settings.PUT(req({ reportMaxWords: 300, concernAckDays: 5, concernRespondDays: 20 }, "PUT"))).status).toBe(400);
+    const put = await settings.PUT(req({ reportMaxWords: 300, concernAckDays: 5, concernRespondDays: 20, reason: "Governors agreed longer cover in the holidays" }, "PUT"));
+    expect(put.status).toBe(200);
+    const proposal = (await put.json()).proposal;
+    expect(proposal.status).toBe("PROPOSED");
+    const changes = await import("@/app/api/settings/changes/route");
+    expect((await changes.POST(req({ id: proposal.id, action: "approve", note: "ok" }))).status).toBe(403);
+    as({ ...u.laAdmin1, authAt: new Date() } as typeof u.laAdmin1);
+    expect((await changes.POST(req({ id: proposal.id, action: "approve" }))).status).toBe(400);
+    expect((await changes.POST(req({ id: proposal.id, action: "approve", note: "Checked with legal" }))).status).toBe(200);
+    expect((await changes.POST(req({ id: proposal.id, action: "approve", note: "again" }))).status).toBe(409);
+    as(headA());
+    // The law's limits hold whoever signs: the review report cannot be later than 2 weeks after the meeting.
+    const illegal = await settings.PUT(req({ reviewSchoolReportWeeksAfter: 3, reason: "x" }, "PUT"));
+    expect((await illegal.json()).errors.join(" ")).toContain("reg 20(7)");
 
     const long = Array(301).fill("word").join(" ");
     await expect(

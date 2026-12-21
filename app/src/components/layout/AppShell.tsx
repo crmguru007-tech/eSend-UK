@@ -14,7 +14,7 @@ function AlertBell() {
   useEffect(() => {
     let live = true;
     const check = () =>
-      fetch("/api/notifications")
+      fetch("/api/notifications", { headers: { "x-esend-background": "1" } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => live && d && setUnread(d.unread))
         .catch(() => undefined);
@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, logout, loading } = useSession();
   const [open, setOpen] = useState(false);
-  const nav = navForRole(user?.role);
+  const nav = navForRole(user?.role, { sltSendLead: user?.sltSendLead === true });
 
   const workspaceLabel =
     user?.role === "PARENT" || user?.role === "PUPIL"

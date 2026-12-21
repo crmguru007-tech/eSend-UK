@@ -1,3 +1,4 @@
+import { viewerFor } from "@/lib/sensitivity-server";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 import { canApprove } from "@/lib/rbac";
@@ -14,14 +15,15 @@ export default async function ApprovalsPage() {
     return <AccessDenied homeHref={homeForRole(user.role)} message="Only the SENCo and headteacher approve records." />;
   }
   // Own school only; a user with no school sees nothing (never every tenant's queue).
-  const items = await approvalQueue(user.organisationId ?? "__none__");
+  const items = await approvalQueue(user.organisationId ?? "__none__", await viewerFor(user));
   return (
     <div className="rise-in mx-auto max-w-3xl space-y-6">
       <div>
         <p className="text-sm font-medium text-[var(--accent)]">Quality</p>
         <h1 className="font-display text-3xl font-semibold tracking-tight">Approval queue</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Nothing here is shared until it is approved. Family, pupil, outside-professional and flagged entries come first.
+          Family, pupil, outside-professional and flagged entries come first. Notes by teaching assistants and teachers are seen only by
+          their author and the SENCo, even once approved; the SENCo can amend them here.
         </p>
       </div>
       {items.length ? (

@@ -52,9 +52,27 @@ async function main() {
   await prisma.orgSetting.deleteMany();
   await prisma.user.deleteMany();
   await prisma.organisation.deleteMany();
+  await prisma.laDirectoryEntry.deleteMany();
 
   const la = await prisma.organisation.create({
     data: { name: "Anytown Council", type: "LA" },
+  });
+  // T12: a demo directory entry (fictional contact details).
+  await prisma.laDirectoryEntry.create({
+    data: {
+      name: "Anytown Council",
+      organisationId: la.id,
+      intakeChannel: "SECURE_EMAIL",
+      intakeEmail: "sen.requests@anytown.example",
+      postalAddress: "SEN Team, Anytown Council, Town Hall, Anytown AT1 1AA",
+      ownFormRequired: false,
+      expectedEvidenceJson: ["ep", "attainment"],
+      sendiassName: "Anytown SENDIASS",
+      sendiassPhone: "01234 000000",
+      localOfferUrl: "https://anytown.example/local-offer",
+      postcodesJson: ["AT1", "AT2"],
+      ownerName: "Demo data",
+    },
   });
   const school = await prisma.organisation.create({
     data: { name: "Anytown Example Primary", type: "SCHOOL", laId: la.id },
@@ -68,6 +86,10 @@ async function main() {
     { email: "teacher@school.test", name: "Terry Teacher", role: "TEACHER", organisationId: school.id, mfa: true },
     { email: "admin@school.test", name: "Alex Admin", role: "SCHOOL_ADMIN", organisationId: school.id, mfa: true },
     { email: "head@school.test", name: "Harper Head", role: "HEADTEACHER", organisationId: school.id, mfa: true },
+    // 360 feedback (video 7): the DSL is not the head. A deputy holds the role, and another senior leader
+    // is the SLT lead for SEND who hears about overdue actions first.
+    { email: "dsl@school.test", name: "Dev Deputy (DSL)", role: "TEACHER", organisationId: school.id, mfa: true },
+    { email: "slt@school.test", name: "Sasha SLT Lead", role: "TEACHER", organisationId: school.id, mfa: true },
     { email: "la@council.test", name: "Lee LA Officer", role: "LA_USER", organisationId: la.id, mfa: true },
     { email: "laadmin@council.test", name: "Lana LA Admin", role: "LA_ADMIN", organisationId: la.id, mfa: true },
     { email: "parent@home.test", name: "Pat Parent", role: "PARENT", organisationId: school.id },
@@ -92,10 +114,15 @@ async function main() {
         // A random secret per account and per seed: there is no shared MFA code.
         mfaSecret,
         identityPool: u.role === "PARENT" ? "parent_external" : "professional",
+        // KCSIE: every school names a designated safeguarding lead. It is not the head (360 feedback, video 7).
+        designatedSafeguardingLead: u.email === "dsl@school.test",
+        sltSendLead: u.email === "slt@school.test",
       },
     });
     if (u.email === "parent@home.test") created["PARENT"] = row.id;
     else if (u.email === "parent2@home.test") created["PARENT2"] = row.id;
+    else if (u.email === "dsl@school.test") created["DSL"] = row.id;
+    else if (u.email === "slt@school.test") created["SLT"] = row.id;
     else created[u.role] = row.id;
     if (u.email.startsWith("ta")) created["TA"] = row.id;
     if (u.email.startsWith("senco")) created["SENCO"] = row.id;
@@ -138,7 +165,7 @@ async function main() {
     },
   });
 
-  for (const role of ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "HEADTEACHER"]) {
+  for (const role of ["SENCO", "TA", "TEACHER", "SCHOOL_ADMIN", "HEADTEACHER", "DSL", "SLT"]) {
     const id = created[role];
     if (id) {
       await prisma.pupilAssignment.create({

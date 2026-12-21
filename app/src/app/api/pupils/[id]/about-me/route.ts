@@ -15,7 +15,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, (await ctx.params).id, "read");
+    const pupil = await requirePupilAccess(user, (await ctx.params).id, "full");
     const profile = await prisma.aboutMeProfile.findUnique({ where: { pupilId: pupil.id } });
     return NextResponse.json({ body: profile?.body ?? "", updatedAt: profile?.updatedAt ?? null });
   });

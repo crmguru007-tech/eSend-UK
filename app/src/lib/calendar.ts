@@ -1,7 +1,20 @@
 import { addDays, startOfDay } from "date-fns";
 import { prisma } from "./db";
 
-export const EXCEPTION_TYPES = ["INSET", "BANK_HOLIDAY", "SCHOOL_CLOSURE", "TRIP", "EXAMS", "OTHER"] as const;
+export const EXCEPTION_TYPES = ["INSET", "BANK_HOLIDAY", "SCHOOL_CLOSURE", "TRIP", "EXAMS", "OTHER", "TERM_HOLIDAY", "LA_CLOSURE"] as const;
+/** S4: what an LA admin sets for the whole area. Bank holidays and LA closures move working-day deadlines; term holidays are school holidays. */
+export const LA_EXCEPTION_TYPES = ["BANK_HOLIDAY", "TERM_HOLIDAY", "LA_CLOSURE"] as const;
+/** A school that sets its own term dates (an academy, for example) does not take the LA's term holidays. */
+export const OWN_TERM_DATES_SETTING = "ownTermDates";
+
+/** S4: the LA's days that apply to this school: bank holidays always, term holidays unless it sets its own. */
+export async function inheritedExceptions(schoolId: string, range?: { from: Date; to: Date }) {
+  const school = await prisma.organisation.findUnique({ where: { id: schoolId } });
+  if (!school?.laId) return [];
+  const own = await prisma.orgSetting.findUnique({ where: { organisationId_key: { organisationId: schoolId, key: OWN_TERM_DATES_SETTING } } });
+  const rows = await prisma.calendarException.findMany({ where: { tenantId: school.laId, ...(range ? { date: { gte: range.from, lte: range.to } } : {}) } });
+  return rows.filter((r) => r.type === "BANK_HOLIDAY" || (r.type === "TERM_HOLIDAY" && own?.value !== "true"));
+}
 export type ExceptionType = (typeof EXCEPTION_TYPES)[number];
 
 export function isExceptionType(v: unknown): v is ExceptionType {
@@ -33,7 +46,11 @@ export async function addCalendarException(p: { tenantId: string; date: Date; ty
     create: { tenantId: p.tenantId, date: day, type: p.type, label: p.label, createdById: p.createdById },
     update: { label: p.label },
   });
-  const sessions = await unloggedOn(p.tenantId, day, "NO_RECORD");
+  // S4: an LA-wide day cancels unlogged sessions at every school in the area that takes it.
+  const schools = (await prisma.organisation.findMany({ where: { laId: p.tenantId } })).map((s) => s.id);
+  const own = p.type === "TERM_HOLIDAY" && schools.length ? await prisma.orgSetting.findMany({ where: { organisationId: { in: schools }, key: OWN_TERM_DATES_SETTING, value: "true" } }) : [];
+  const affected = p.type === "LA_CLOSURE" ? [] : schools.filter((id) => !own.some((o) => o.organisationId === id));
+  const sessions = (await Promise.all([p.tenantId, ...affected].map((t) => unloggedOn(t, day, "NO_RECORD")))).flat();
   if (sessions.length) {
     await prisma.expectedSession.updateMany({
       where: { id: { in: sessions.map((s) => s.id) }, status: "NO_RECORD" },
@@ -48,9 +65,13 @@ export async function removeCalendarException(tenantId: string, id: string) {
   const ex = await prisma.calendarException.findUnique({ where: { id } });
   if (!ex || ex.tenantId !== tenantId) return null;
   await prisma.calendarException.delete({ where: { id } });
-  const others = await prisma.calendarException.findMany({ where: { tenantId, date: ex.date } });
-  if (others.length) return { exception: ex, restoredSessions: 0 };
-  const sessions = (await unloggedOn(tenantId, startOfDay(ex.date), "CANCELLED")).filter((s) => s.exceptionLabel === ex.type);
+  const schools = (await prisma.organisation.findMany({ where: { laId: tenantId } })).map((s) => s.id);
+  const sessions = [];
+  for (const t of [tenantId, ...schools]) {
+    const others = await prisma.calendarException.findMany({ where: { tenantId: t, date: ex.date } });
+    if (others.length) continue;
+    sessions.push(...(await unloggedOn(t, startOfDay(ex.date), "CANCELLED")).filter((s) => s.exceptionLabel === ex.type));
+  }
   if (sessions.length) {
     await prisma.expectedSession.updateMany({
       where: { id: { in: sessions.map((s) => s.id) } },

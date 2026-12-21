@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
+import { SafeguardingNotifications } from "./SafeguardingNotifications";
 
-type Concern = { id: string; type: string; status: string; body: string; createdAt: string; respondDueAt: string | null; raisedById: string; escalated: boolean };
+type Concern = { id: string; type: string; status: string; body: string; targetType?: string | null; targetId?: string | null; createdAt: string; respondDueAt: string | null; raisedById: string; escalated: boolean; handles?: boolean };
 const field = "rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm";
 const NEXT: Record<string, string | undefined> = { RAISED: "ACKNOWLEDGED", ACKNOWLEDGED: "RESPONDED", RESPONDED: "RESOLVED", ESCALATED: "RESOLVED" };
 
@@ -13,8 +14,11 @@ export function ConcernsPanel({
   types,
   canHandle,
   canEscalate,
+  targets = [],
 }: {
   pupilId: string;
+  /** N9: items of the plan in force that a concern can be about. */
+  targets?: { type: "ProvisionItem" | "Outcome"; id: string; label: string }[];
   types: { value: string; label: string }[];
   canHandle: boolean;
   canEscalate: boolean;
@@ -22,6 +26,7 @@ export function ConcernsPanel({
   const [list, setList] = useState<Concern[]>([]);
   const [type, setType] = useState(types[0]?.value ?? "CONCERN");
   const [body, setBody] = useState("");
+  const [about, setAbout] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const label = (t: string) => types.find((x) => x.value === t)?.label ?? t.replace(/_/g, " ").toLowerCase();
 
@@ -42,8 +47,10 @@ export function ConcernsPanel({
 
   async function raise() {
     setMsg(null);
-    if (await call("POST", { pupilId, type, body })) {
+    const t = targets.find((x) => x.id === about);
+    if (await call("POST", { pupilId, type, body, ...(t ? { targetType: t.type, targetId: t.id } : {}) })) {
       setBody("");
+      setAbout("");
       setMsg("Sent. You can follow its status here.");
     }
   }
@@ -60,10 +67,12 @@ export function ConcernsPanel({
               <span>{new Date(c.createdAt).toLocaleDateString("en-GB")}</span>
               {c.respondDueAt && c.status !== "RESOLVED" && <span>· response due {new Date(c.respondDueAt).toLocaleDateString("en-GB")}</span>}
             </div>
+            {c.targetId && targets.find((t) => t.id === c.targetId) && <p className="mt-1 text-xs text-[var(--ink-muted)]">About {targets.find((t) => t.id === c.targetId)!.label}</p>}
             <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
-            {(canHandle || canEscalate) && c.status !== "RESOLVED" && (
+            {c.handles && <SafeguardingNotifications concernId={c.id} />}
+            {(canHandle || canEscalate || c.handles) && c.status !== "RESOLVED" && (
               <div className="mt-1 flex gap-3 text-xs">
-                {canHandle && NEXT[c.status] && (
+                {(canHandle || c.handles) && NEXT[c.status] && (
                   <button className="underline" onClick={() => void call("PATCH", { id: c.id, status: NEXT[c.status] })}>
                     Mark {NEXT[c.status]!.toLowerCase()}
                   </button>
@@ -88,6 +97,16 @@ export function ConcernsPanel({
               </option>
             ))}
           </select>
+          {targets.length > 0 && (
+            <select className={`${field} ml-2`} value={about} onChange={(e) => setAbout(e.target.value)} aria-label="What it is about">
+              <option value="">About the plan in general</option>
+              {targets.map((t) => (
+                <option key={t.id} value={t.id}>
+                  About {t.label}
+                </option>
+              ))}
+            </select>
+          )}
           <textarea className={`${field} min-h-16 w-full`} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Describe the concern or request" />
           <Button size="sm" disabled={!body.trim()} onClick={() => void raise()}>
             Send

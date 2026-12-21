@@ -10,9 +10,14 @@ type Person = {
   role: string;
   accessExpiresAt: string | null;
   accessRevokedAt: string | null;
+  suspendedAt?: string | null;
   passwordSetRequired: boolean;
   mfaSetupPending?: boolean;
   restrictedSections: string[] | null;
+  designatedSafeguardingLead?: boolean;
+  sltSendLead?: boolean;
+  regulatedActivity?: boolean;
+  saferRecruitmentConfirmedAt?: string | null;
 };
 type Cover = { id: string; absentUserId: string; coverUserId: string; startsAt: string; endsAt: string };
 type RowError = { row: number; field: string; message: string };
@@ -33,7 +38,7 @@ const field = "rounded-md border border-[var(--line)] bg-white px-2 py-1 text-sm
 const label = (role: string) => ROLES.find(([r]) => r === role)?.[1] ?? role.replace(/_/g, " ").toLowerCase();
 const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-export function StaffAdmin({ canInviteSenior, selfId }: { canInviteSenior: boolean; selfId: string }) {
+export function StaffAdmin({ canInviteSenior, selfId, canNameDsl = false }: { canInviteSenior: boolean; selfId: string; canNameDsl?: boolean }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [covers, setCovers] = useState<Cover[]>([]);
   const [links, setLinks] = useState<{ name: string; url: string }[]>([]);
@@ -106,7 +111,7 @@ export function StaffAdmin({ canInviteSenior, selfId }: { canInviteSenior: boole
         <ul className="space-y-2">
           {people.map((p) => (
             <li key={p.id}>
-              <PersonRow p={p} self={p.id === selfId} colleagues={active.filter((x) => x.id !== p.id)} call={call} canSetSections={canInviteSenior} />
+              <PersonRow p={p} self={p.id === selfId} colleagues={active.filter((x) => x.id !== p.id)} call={call} canSetSections={canInviteSenior} canNameDsl={canNameDsl} />
             </li>
           ))}
         </ul>
@@ -121,12 +126,14 @@ function PersonRow({
   colleagues,
   call,
   canSetSections,
+  canNameDsl,
 }: {
   p: Person;
   self: boolean;
   colleagues: Person[];
   call: (url: string, body: unknown, ok: string) => Promise<{ url?: string } | null>;
   canSetSections: boolean;
+  canNameDsl: boolean;
 }) {
   const [sections, setSections] = useState<string[] | null>(p.restrictedSections);
   const [showSections, setShowSections] = useState(false);
@@ -146,11 +153,24 @@ function PersonRow({
           {p.accessRevokedAt && <Badge tone="danger">access ended</Badge>}
           {!p.accessRevokedAt && p.passwordSetRequired && <Badge tone="warn">invited, not signed up</Badge>}
           {!p.accessRevokedAt && !p.passwordSetRequired && p.mfaSetupPending && <Badge tone="warn">two-step set-up pending</Badge>}
+          {!p.accessRevokedAt && p.suspendedAt && <Badge tone="warn">paused: not used for 90 days</Badge>}
+          {p.designatedSafeguardingLead && <Badge tone="info">safeguarding lead</Badge>}
+          {p.sltSendLead && <Badge tone="info">SLT lead for SEND</Badge>}
+          {p.saferRecruitmentConfirmedAt ? (
+            <Badge tone="info">checks confirmed {day(p.saferRecruitmentConfirmedAt)}</Badge>
+          ) : (
+            !p.accessRevokedAt && p.regulatedActivity !== false && <Badge tone="warn">recruitment checks not confirmed</Badge>
+          )}
           {!p.accessRevokedAt && p.accessExpiresAt && <Badge tone={expired ? "danger" : "info"}>{expired ? "expired" : "ends"} {day(p.accessExpiresAt)}</Badge>}
         </span>
       </div>
       {!p.accessRevokedAt && !self && (
         <div className="flex flex-wrap gap-3 text-xs">
+          {p.suspendedAt && (
+            <button className="underline" onClick={() => void call("/api/access/reactivate", { userId: p.id }, `${p.name}'s account is back on.`)}>
+              Turn account back on
+            </button>
+          )}
           <button className="underline" onClick={() => setMode(mode === "expiry" ? null : "expiry")}>Set end date</button>
           <button className="underline" onClick={() => setMode(mode === "cover" ? null : "cover")}>Arrange cover</button>
           <button className="underline" onClick={() => setMode(mode === "handover" ? null : "handover")}>Leaver: hand over work</button>
@@ -162,6 +182,49 @@ function PersonRow({
           {canSetSections && (
             <button className="underline" onClick={() => setShowSections(!showSections)}>
               Hidden plan sections{sections?.length ? ` (${sections.join(", ")})` : ""}
+            </button>
+          )}
+          {canNameDsl && ["SENCO", "HEADTEACHER", "TEACHER", "TA", "SCHOOL_ADMIN", "DPO"].includes(p.role) && (
+            <button
+              className="underline"
+              title="The senior leader who manages the SEND department. Escalated and overdue actions go to them and the SENCo before the headteacher."
+              onClick={async () => {
+                const res = await fetch(`/api/staff/${p.id}/slt`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slt: !p.sltSendLead }) });
+                if (res.ok) location.reload();
+              }}
+            >
+              {p.sltSendLead ? "Remove as SLT lead for SEND" : "Name as SLT lead for SEND"}
+            </button>
+          )}
+          {canNameDsl && ["SENCO", "TEACHER", "TA", "SCHOOL_ADMIN", "DPO"].includes(p.role) && (
+            <button
+              className="underline"
+              onClick={async () => {
+                const res = await fetch(`/api/staff/${p.id}/dsl`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dsl: !p.designatedSafeguardingLead }) });
+                if (res.ok) location.reload();
+              }}
+            >
+              {p.designatedSafeguardingLead ? "Remove as safeguarding lead" : "Name as safeguarding lead"}
+            </button>
+          )}
+          {canNameDsl && (
+            <button
+              className="underline"
+              title="Keeping Children Safe in Education, Part 3: confirm the single central record checks (enhanced DBS with barred list where in regulated activity, identity, right to work, references) are done."
+              onClick={() =>
+                void call(
+                  "/api/staff/safer-recruitment",
+                  { userId: p.id, confirmed: !p.saferRecruitmentConfirmedAt },
+                  p.saferRecruitmentConfirmedAt ? "Confirmation removed." : `Safer recruitment checks confirmed for ${p.name}.`,
+                )
+              }
+            >
+              {p.saferRecruitmentConfirmedAt ? "Clear recruitment checks" : "Confirm recruitment checks"}
+            </button>
+          )}
+          {canNameDsl && (
+            <button className="underline" onClick={() => void call("/api/staff/safer-recruitment", { userId: p.id, confirmed: !!p.saferRecruitmentConfirmedAt, regulatedActivity: p.regulatedActivity === false }, "Saved.")}>
+              {p.regulatedActivity === false ? "Mark as in regulated activity" : "Mark as not in regulated activity"}
             </button>
           )}
           <button className="underline text-red-700" onClick={() => void call("/api/access/revoke", { userId: p.id }, `${p.name}'s access has ended.`)}>

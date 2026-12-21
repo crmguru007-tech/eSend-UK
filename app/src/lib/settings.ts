@@ -16,6 +16,22 @@ export const SETTINGS = {
   reviewCirculateWeeksBefore: { label: "Weeks before the review meeting to circulate the pack", min: 0, max: 8, default: 2, group: "Annual reviews" },
   reviewSchoolReportWeeksAfter: { label: "Weeks after the meeting for the school's report to the LA", min: 0, max: 8, default: 2, group: "Annual reviews" },
   reviewLaDecisionWeeksAfter: { label: "Weeks after the meeting for the LA decision", min: 0, max: 12, default: 4, group: "Annual reviews" },
+  reviewAdviserNoticeWeeks: { label: "Weeks before the review meeting to tell health and other advisers", min: 2, max: 12, default: 6, group: "Annual reviews" },
+  reviewMonthsUnder5: { label: "Months between reviews for a child under 5", min: 3, max: 12, default: 6, group: "Annual reviews" },
+  // T3: hourly costs for the costed provision map (placeholders; each school sets its own, including on-costs).
+  rateTa: { label: "Teaching assistant, cost per hour (£)", min: 0, max: 500, default: 18, group: "Provision costs" },
+  rateTeacher: { label: "Teacher, cost per hour (£)", min: 0, max: 500, default: 45, group: "Provision costs" },
+  rateSenco: { label: "SENCo, cost per hour (£)", min: 0, max: 500, default: 50, group: "Provision costs" },
+  rateSpecialist: { label: "Specialist staff, cost per hour (£)", min: 0, max: 500, default: 60, group: "Provision costs" },
+  notionalThreshold: { label: "Notional SEN threshold per pupil (£)", min: 0, max: 100000, default: 6000, group: "Provision costs" },
+  // 360 feedback (video 2): each school decides who may load a child's EHC plan into eSEND. The SENCo always
+  // may. 1 = allowed, 0 = not allowed.
+  planLoadSchoolAdmin: { label: "School administrators may load plans (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  planLoadHeadteacher: { label: "The headteacher may load plans (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  planLoadCouncil: { label: "The council may send plans straight into the school's record (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Loading plans" },
+  // 360 feedback (video 11): a school's request goes to the council only once the parent agrees. The law
+  // lets a school request without agreement, so a school may turn this off (0).
+  requestNeedsParentAgreement: { label: "A school request is sent to the council only once the parent agrees (1 yes, 0 no)", min: 0, max: 1, default: 1, group: "Requests for assessment" },
 } as const;
 export type SettingKey = keyof typeof SETTINGS;
 export type Settings = Record<SettingKey, number>;
@@ -48,7 +64,33 @@ export function validateSettings(input: unknown): { values: Partial<Settings>; e
   if (merged.adhocFreeSenco > merged.adhocCeilingSenco) errors.push("A SENCo's reports without a reason cannot exceed their maximum");
   if (merged.adhocFreeSocialWorker > merged.adhocCeilingSocialWorker) errors.push("A social worker's reports without a reason cannot exceed their maximum");
   if (merged.concernAckDays > merged.concernRespondDays) errors.push("Acknowledging a concern cannot take longer than responding to it");
+  errors.push(...legalErrors(values));
   return { values, errors };
+}
+
+/**
+ * S3: timescales (concern and annual review groups) change only through a signed-off proposal. The law sets
+ * limits that no setting may cross, whoever signs it off (SEND Regulations 2014 regulation 20; Children and
+ * Families Act 2014 s44).
+ */
+export const TIMESCALE_GROUPS = ["Concerns", "Annual reviews"];
+export const isTimescale = (k: string) => TIMESCALE_GROUPS.includes(SETTINGS[k as SettingKey]?.group ?? "");
+export const LEGAL_LIMITS: Partial<Record<SettingKey, { min?: number; max?: number; source: string }>> = {
+  reviewCirculateWeeksBefore: { min: 2, source: "advice must go round at least 2 weeks before the meeting (SEND Regulations 2014, reg 20(4))" },
+  reviewSchoolReportWeeksAfter: { max: 2, source: "the review report must be sent within 2 weeks of the meeting (reg 20(7))" },
+  reviewLaDecisionWeeksAfter: { max: 4, source: "the council must decide within 4 weeks of the meeting (reg 20(10))" },
+  reviewAdviserNoticeWeeks: { min: 2, source: "invitations go at least 2 weeks before the meeting (reg 20(1))" },
+  reviewMonthsUnder5: { max: 12, source: "plans are reviewed at least every 12 months (Children and Families Act 2014, s44(1))" },
+};
+
+export function legalErrors(values: Partial<Settings>) {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(values)) {
+    const lim = LEGAL_LIMITS[k as SettingKey];
+    if (!lim || typeof v !== "number") continue;
+    if ((lim.min !== undefined && v < lim.min) || (lim.max !== undefined && v > lim.max)) out.push(`${SETTINGS[k as SettingKey].label}: not allowed, because ${lim.source}`);
+  }
+  return out;
 }
 
 export async function saveSettings(tenantId: string, values: Partial<Settings>, actorId: string) {

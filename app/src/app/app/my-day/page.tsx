@@ -6,6 +6,7 @@ import { Badge, Button, Card, EmptyState } from "@/components/ui/primitives";
 import { useSession } from "@/components/session/SessionProvider";
 import { homeForRole } from "@/lib/nav";
 import { DELIVERY_REASONS } from "@/lib/delivery-reasons";
+import { SupportPicker } from "./SupportPicker";
 
 type Session = {
   id: string;
@@ -87,7 +88,7 @@ export default function MyDayPage() {
         reason: status === "DELIVERED" ? undefined : reason,
         note: note || undefined,
         occurredAt: s.startsAt,
-        durationMinutes: 30,
+        // N5: minutes and group size come from the provision's schedule unless changed.
       }),
     });
     const data = await res.json();
@@ -117,6 +118,8 @@ export default function MyDayPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight">My Day</h1>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">Unrecorded expected sessions stay highlighted until logged.</p>
       </div>
+
+      {user && ["TA", "TEACHER", "SENCO"].includes(user.role) && <SupportPicker onChange={() => void load()} />}
 
       <div className="flex flex-wrap gap-2">
         <Badge tone={open ? "warn" : "ok"}>{open} open</Badge>

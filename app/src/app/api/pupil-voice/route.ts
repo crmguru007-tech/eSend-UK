@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "read");
+    const pupil = await requirePupilAccess(user, new URL(req.url).searchParams.get("pupilId") || "", "full");
     const all = await prisma.pupilVoice.findMany({ where: { pupilId: pupil.id } });
     const family = isParentPool(user.role);
     const visible = family ? all.filter((v) => v.recordedById === user.id || (v.approvalStatus === "APPROVED" && v.audience === "PARENT")) : all;
@@ -42,11 +42,19 @@ export async function POST(req: Request) {
     const helpedBy = cleanText(b.helpedBy, 300);
     if (!ownWords && !helpedBy) throw new AuthzError("HELPED_BY_REQUIRED", 400);
     const approved = user.role === "SENCO" && user.organisationId === pupil.tenantId;
+    // N11: the child's view of progress on one outcome of their current plan.
+    let outcomeId: string | null = null;
+    if (b.outcomeId) {
+      const o = await prisma.outcome.findUnique({ where: { id: String(b.outcomeId) } });
+      if (!o || o.pupilId !== pupil.id) throw new AuthzError("OUTCOME_NOT_FOR_PUPIL", 400);
+      outcomeId = o.id;
+    }
     const entry = await prisma.pupilVoice.create({
       data: {
         pupilId: pupil.id,
         tenantId: pupil.tenantId,
         body,
+        outcomeId,
         method,
         helpedBy: helpedBy || (ownWords ? "Own words, no help" : null),
         helperUserId: ownWords ? null : user.id,

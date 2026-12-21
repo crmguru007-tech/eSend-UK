@@ -1,5 +1,6 @@
 import { addDays } from "date-fns";
 import { prisma } from "./db";
+import { REQUEST_CONSENT_PURPOSES } from "./request-rules";
 import { unusablePasswordHash, createPasswordSetToken } from "./invites";
 import { notify } from "./notify";
 import { writeAudit } from "./audit";
@@ -89,7 +90,11 @@ export async function decideRights(
   };
   await prisma.pupil.update({ where: { id: pupilId }, data: { rightsHolder: d.holder, rightsDecidedAt: now, rightsDecisionJson: decision } });
   await writeAudit({ tenantId: pupil.tenantId, actorId: actor.id, actorRole: actor.role, action: "RIGHTS_TRANSFERRED", entityType: "Pupil", entityId: pupilId, after: decision });
-  await notify(links.map((l) => l.parentUserId), "planVersion", "Who can act on a record has changed", `/app/pupils/${pupilId}`);
+  await notify([...links.map((l) => l.parentUserId), holderUserId], "planVersion", "Who can act on a record has changed", `/app/pupils/${pupilId}`);
+  // T19: consent given by a parent before the switch no longer counts for a request; the new rights-holder
+  // is asked to give their own (earlier records stay).
+  const asked = await prisma.consentRecord.findMany({ where: { pupilId } });
+  if (asked.some((c) => c.purpose in REQUEST_CONSENT_PURPOSES)) await notify([holderUserId], "request", "Please give your own consent decisions: they are now yours to make", `/app/pupils/${pupilId}`);
   return { decision, invite };
 }
 

@@ -15,6 +15,8 @@ vi.mock("@/lib/auth", async (importOriginal) => {
 const transfer = await import("@/app/api/pupils/[id]/transfer/route");
 const schoolExport = await import("@/app/api/school/export/route");
 const retention = await import("@/app/api/dpo/retention/route");
+const approvals = await import("@/app/api/dpo/export-approvals/route");
+const ap = (body: unknown) => approvals.POST(new Request("http://t/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 
 let u: ReturnType<typeof seedTwoSchools>;
 const as = (user: SessionUser) => (currentUser = user);
@@ -54,7 +56,16 @@ describe("pupil transfer and contract-end export (K10, K11)", () => {
     as(u.dpoA);
     expect((await post({ action: "approve", id: request.id })).status).toBe(409);
     as(headA());
-    const files = await unzip(await schoolExport.GET());
+    const exportUrl = new Request("http://t/api/school/export");
+    // Q14: a bulk export needs a second person's approval.
+    expect((await schoolExport.GET(exportUrl)).status).toBe(409);
+    const { approval } = await (await ap({ action: "request", kind: "SCHOOL_EXPORT", reason: "End of contract" })).json();
+    expect((await ap({ action: "decide", id: approval.id, approve: true })).status).toBe(403);
+    as(u.dpoA);
+    expect((await ap({ action: "decide", id: approval.id, approve: true })).status).toBe(200);
+    as(headA());
+    const files = await unzip(await schoolExport.GET(exportUrl));
+    expect((await schoolExport.GET(exportUrl)).status).toBe(409);
     expect(Object.keys(files).some((f) => f.startsWith("pupils/jamie/"))).toBe(true);
     expect(Object.keys(files).some((f) => f.includes("bea"))).toBe(false);
     as(u.dpoA);

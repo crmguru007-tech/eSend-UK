@@ -13,11 +13,16 @@ export async function GET() {
   }
   const from = startOfDay(new Date());
   const to = endOfDay(new Date());
+  // 360 feedback (video 1): plus any session this person picked to support today, whoever it was planned with.
+  const picked = await prisma.supportClaim.findMany({ where: { userId: user.id, createdAt: { gte: from } }, select: { expectedSessionId: true } });
   const sessions = await prisma.expectedSession.findMany({
     where: {
       startsAt: { gte: from, lte: to },
-      // Own provision, plus anyone this person is covering for today (C8).
-      provisionItem: { assigneeUserId: { in: [user.id, ...(await coveredUserIds(user.id))] } },
+      OR: [
+        // Own provision, plus anyone this person is covering for today (C8).
+        { provisionItem: { assigneeUserId: { in: [user.id, ...(await coveredUserIds(user.id))] } } },
+        { id: { in: picked.map((p) => p.expectedSessionId) } },
+      ],
       pupilId: { notIn: await blockedPupilIds(user.id) },
     },
     include: { provisionItem: true, pupil: true, deliveryRecord: true },
@@ -39,6 +44,7 @@ export async function GET() {
       status: s.status,
       logged: Boolean(s.deliveryRecord),
       unrecorded: s.status === "NO_RECORD" && !s.deliveryRecord,
+      picked: picked.some((p) => p.expectedSessionId === s.id),
     })),
   });
 }

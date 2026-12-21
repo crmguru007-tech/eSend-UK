@@ -28,6 +28,7 @@ export async function POST(req: Request) {
         body: String(body.body || ""),
         audience: body.audience || "SENCO_ONLY",
         reasonOverride: body.reasonOverride,
+        sensitivity: body.sensitivity,
       });
       return NextResponse.json({ report });
     } catch (e) {

@@ -5,6 +5,9 @@ import { homeForRole } from "@/lib/nav";
 import { AccessDenied } from "@/components/ui/AccessDenied";
 import { SettingsForm } from "./ui";
 import { AmendPermissions } from "@/components/admin/AmendPermissions";
+import { FrontDoorContact } from "@/components/admin/FrontDoorContact";
+import { ServiceDirectory } from "@/components/admin/Directories";
+import { MisPanel } from "@/components/admin/MisPanel";
 
 export default async function SettingsPage() {
   const user = await getSessionUser();
@@ -26,7 +29,17 @@ export default async function SettingsPage() {
         </p>
       </div>
       <SettingsForm schools={schools} />
+      {user.role === "HEADTEACHER" && <MisPanel />}
       {user.role === "LA_ADMIN" && <AmendPermissions />}
+      {user.role === "LA_ADMIN" && <FrontDoorContact />}
+      {user.role === "LA_ADMIN" && (
+        <div className="rounded-xl border border-[var(--line)] bg-white p-4 text-sm">
+          <h2 className="font-display text-lg font-semibold">Outage list</h2>
+          <p className="text-[var(--ink-muted)]">Download every open statutory step in your area with its due date, so work can carry on if eSEND is unavailable. Keep it somewhere secure and replace it each week. It holds names, dates of birth and schools only.</p>
+          <a className="underline" href="/api/la/contingency">Download the deadlines list (CSV)</a>
+        </div>
+      )}
+      {user.role === "LA_ADMIN" && <ServiceDirectory />}
     </div>
   );
 }

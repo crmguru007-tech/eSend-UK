@@ -19,7 +19,7 @@ beforeEach(() => {
 describe("email outbox (Q2-ready)", () => {
   it("queues an invite and an alert holding only fixed wording and a link", async () => {
     const { url } = await createPasswordSetToken({ userId: "parentA" });
-    await notify(["sencoA"], "approval", "A record about Jamie", "/app/approvals");
+    await notify(["sencoA"], "decision", "A record about Jamie", "/app/approvals");
     expect(db.emailOutbox.rows.map((r) => r.template)).toEqual(["invite", "alert"]);
     expect(db.emailOutbox.rows[0].link).toBe(url);
     const sent: { to: string; subject: string; text: string }[] = [];
@@ -42,9 +42,18 @@ describe("email outbox (Q2-ready)", () => {
 
   it("honours the email preference and does not repeat alerts within the hour", async () => {
     db.notificationPreference.rows.push({ id: "p", userId: "taA", json: { email: false } });
-    await notify(["sencoA", "taA"], "approval", "x", "/app/approvals");
-    await notify(["sencoA"], "approval", "x", "/app/approvals");
+    await notify(["sencoA", "taA"], "decision", "x", "/app/approvals");
+    await notify(["sencoA"], "decision", "x", "/app/approvals");
     expect(db.emailOutbox.rows.map((r) => r.toUserId)).toEqual(["sencoA"]);
+    expect(db.notification.rows).toHaveLength(3);
+  });
+
+  it("keeps non-urgent alerts to staff for the weekly digest unless they ask for each one (S1)", async () => {
+    await notify(["sencoA", "parentA"], "approval", "x", "/app/approvals");
+    expect(db.emailOutbox.rows.map((r) => r.toUserId)).toEqual(["parentA"]);
+    db.notificationPreference.rows.push({ id: "p2", userId: "taA", json: { emailEach: true } });
+    await notify(["taA"], "overdue", "x", "/app/my-day");
+    expect(db.emailOutbox.rows.map((r) => r.toUserId)).toEqual(["parentA", "taA"]);
     expect(db.notification.rows).toHaveLength(3);
   });
 

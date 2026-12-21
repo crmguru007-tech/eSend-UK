@@ -13,31 +13,73 @@ export const DEFAULT_RETENTION_YEARS = 31;
 export const WITHDRAWN_MEDIA_DAYS = 30;
 export const RECORD_TYPE = "SEN_RECORD";
 
+/**
+ * Q19: periods by case outcome, each with a named owner and source. Where more than one applies to a
+ * child, the longest wins (UK GDPR Article 5(1)(e) limits keeping data, but deleting a record still
+ * needed for an appeal or claim would be worse; a school sets shorter periods once its schedule is agreed).
+ */
+export const OUTCOME_TYPES = {
+  SEN_RECORD: "Any SEN record (default)",
+  REQUEST_REFUSED: "Assessment request refused",
+  PLAN_NOT_ISSUED: "Assessed, plan not issued",
+  PLAN_CEASED: "Plan ceased",
+  APPEALED: "Mediation or tribunal appeal",
+} as const;
+export type OutcomeType = keyof typeof OUTCOME_TYPES;
+
+export async function retentionPolicies(tenantId: string) {
+  const rows = await prisma.retentionPolicy.findMany({ where: { tenantId } });
+  return (Object.keys(OUTCOME_TYPES) as OutcomeType[]).map((t) => {
+    const r = rows.find((x) => x.recordType === t);
+    return { recordType: t, label: OUTCOME_TYPES[t], years: r?.retainUntilYears ?? DEFAULT_RETENTION_YEARS, owner: r?.owner ?? null, source: r?.source ?? null, set: Boolean(r) };
+  });
+}
+
+/** The case outcomes that apply to a child. */
+export async function outcomesFor(pupilId: string): Promise<OutcomeType[]> {
+  const [letters, ceased, hold] = await Promise.all([
+    prisma.laLetter.findMany({ where: { pupilId } }),
+    prisma.ehcpVersion.findFirst({ where: { pupilId, status: "CEASED" } }),
+    prisma.caseHold.findFirst({ where: { pupilId } }),
+  ]);
+  const out: OutcomeType[] = ["SEN_RECORD"];
+  if (letters.some((l) => l.kind === "DECISION_NOT_ASSESS")) out.push("REQUEST_REFUSED");
+  if (letters.some((l) => l.kind === "DECISION_NOT_ISSUE")) out.push("PLAN_NOT_ISSUED");
+  if (ceased) out.push("PLAN_CEASED");
+  if (hold) out.push("APPEALED");
+  return out;
+}
+
 export async function retentionYears(tenantId: string) {
   const row = await prisma.retentionPolicy.findFirst({ where: { tenantId, recordType: RECORD_TYPE } });
   return row?.retainUntilYears ?? DEFAULT_RETENTION_YEARS;
 }
 
 export async function blockers(pupilId: string) {
-  const [held, sar] = await Promise.all([
+  const [held, sar, caseHold] = await Promise.all([
     prisma.concern.findFirst({ where: { pupilId, legalHold: true } }),
     prisma.sarRequest.findFirst({ where: { pupilId, status: "OPEN" } }),
+    // P7: mediation or an appeal holds everything about the child.
+    prisma.caseHold.findFirst({ where: { pupilId, liftedAt: null } }),
   ]);
-  return [...(held ? ["LEGAL_HOLD"] : []), ...(sar ? ["OPEN_SUBJECT_ACCESS_REQUEST"] : [])];
+  return [...(held || caseHold ? ["LEGAL_HOLD"] : []), ...(sar ? ["OPEN_SUBJECT_ACCESS_REQUEST"] : [])];
 }
 
 /** Records due for disposal at a school. Pupils show only once they have left. No names beyond the school's own view. */
 export async function dueForDisposal(tenantId: string, now = new Date()) {
   const years = await retentionYears(tenantId);
+  const policies = await retentionPolicies(tenantId);
   const left = await prisma.pupil.findMany({ where: { tenantId, status: "LEFT" } });
   const pupils = [];
   for (const p of left) {
-    const dueAt = addYears(p.dateOfBirth, years);
+    const applies = await outcomesFor(p.id);
+    const chosen = policies.filter((x) => applies.includes(x.recordType)).sort((a, b) => b.years - a.years)[0];
+    const dueAt = addYears(p.dateOfBirth, chosen?.years ?? years);
     if (dueAt > now) continue;
-    pupils.push({ pupilId: p.id, name: p.preferredName || p.legalName, dueAt, blockedBy: await blockers(p.id) });
+    pupils.push({ pupilId: p.id, name: p.preferredName || p.legalName, dueAt, basis: chosen?.label ?? OUTCOME_TYPES.SEN_RECORD, blockedBy: await blockers(p.id) });
   }
   const media = await prisma.attachment.count({ where: { tenantId, kind: "MEDIA", hiddenAt: { lte: addDays(now, -WITHDRAWN_MEDIA_DAYS) } } });
-  return { years, pupils, withdrawnMedia: media };
+  return { years, pupils, withdrawnMedia: media, policies };
 }
 
 /** Every table that holds a pupil's record, children before parents, so deletion never breaks a link. */
@@ -55,8 +97,23 @@ async function purgePupil(pupilId: string) {
   const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
   await prisma.$transaction(async (tx) => {
     n("recordHistory", await tx.recordHistory.deleteMany({ where: { OR: [{ deliveryRecordId: { in: ids(deliveries) } }, { observationId: { in: ids(observations) } }] } }));
+    n("outcomeStep", await tx.outcomeStep.deleteMany({ where: { pupilId } }));
     n("outcomeRating", await tx.outcomeRating.deleteMany({ where: { outcomeId: { in: ids(outcomes) } } }));
     n("reviewContribution", await tx.reviewContribution.deleteMany({ where: { reviewPackId: { in: ids(packs) } } }));
+    n("reviewQuestionnaire", await tx.reviewQuestionnaire.deleteMany({ where: { pupilId } }));
+    n("councilEvent", await tx.councilEvent.deleteMany({ where: { pupilId } }));
+    n("assessmentRequest", await tx.assessmentRequest.deleteMany({ where: { pupilId } }));
+    n("sendCase", await tx.sendCase.deleteMany({ where: { pupilId } }));
+    n("graduatedCycle", await tx.graduatedCycle.deleteMany({ where: { pupilId } }));
+    n("familyView", await tx.familyView.deleteMany({ where: { pupilId } }));
+    n("attainmentSummary", await tx.attainmentSummary.deleteMany({ where: { pupilId } }));
+    n("laLetter", await tx.laLetter.deleteMany({ where: { pupilId } }));
+    n("documentRequest", await tx.documentRequest.deleteMany({ where: { pupilId } }));
+    n("secureLink", await tx.secureLink.deleteMany({ where: { pupilId } }));
+    n("adviceVersion", await tx.adviceVersion.deleteMany({ where: { pupilId } }));
+    n("adviceRequest", await tx.adviceRequest.deleteMany({ where: { pupilId } }));
+    n("caseLink", await tx.caseLink.deleteMany({ where: { pupilId } }));
+    n("chronologyEntry", await tx.chronologyEntry.deleteMany({ where: { pupilId } }));
     n("planAmendment", await tx.planAmendment.deleteMany({ where: { planVersionId: { in: ids(plans) } } }));
     n("attachment", await tx.attachment.deleteMany({ where: { pupilId } }));
     n("deliveryRecord", await tx.deliveryRecord.deleteMany({ where: { pupilId } }));
@@ -74,6 +131,21 @@ async function purgePupil(pupilId: string) {
     n("parentPupilLink", await tx.parentPupilLink.deleteMany({ where: { pupilId } }));
     n("dualRegistration", await tx.dualRegistration.deleteMany({ where: { pupilId } }));
     n("reviewPack", await tx.reviewPack.deleteMany({ where: { pupilId } }));
+    n("amendmentResponse", await tx.amendmentResponse.deleteMany({ where: { pupilId } }));
+    n("amendmentConsultation", await tx.amendmentConsultation.deleteMany({ where: { pupilId } }));
+    n("caseHold", await tx.caseHold.deleteMany({ where: { pupilId } }));
+    n("breakGlassAccess", await tx.breakGlassAccess.deleteMany({ where: { pupilId } }));
+    n("accessChangeRequest", await tx.accessChangeRequest.deleteMany({ where: { pupilId } }));
+    n("dataComplaint", await tx.dataComplaint.deleteMany({ where: { pupilId } }));
+    n("reviewInvitation", await tx.reviewInvitation.deleteMany({ where: { pupilId } }));
+    n("earlyReviewRequest", await tx.earlyReviewRequest.deleteMany({ where: { pupilId } }));
+    n("recordHold", await tx.recordHold.deleteMany({ where: { pupilId } }));
+    n("safeguardingShare", await tx.safeguardingShare.deleteMany({ where: { pupilId } }));
+    n("safeguardingNotification", await tx.safeguardingNotification.deleteMany({ where: { pupilId } }));
+    n("supportClaim", await tx.supportClaim.deleteMany({ where: { pupilId } }));
+    n("reviewReportComment", await tx.reviewReportComment.deleteMany({ where: { pupilId } }));
+    n("providerNote", await tx.providerNote.deleteMany({ where: { pupilId } }));
+    n("fullRecordGrant", await tx.fullRecordGrant.deleteMany({ where: { pupilId } }));
     n("planAmendmentDraft", await tx.planAmendmentDraft.deleteMany({ where: { pupilId } }));
     n("sarRequest", await tx.sarRequest.deleteMany({ where: { pupilId } }));
     n("outcome", await tx.outcome.deleteMany({ where: { pupilId } }));
@@ -87,7 +159,9 @@ async function purgePupil(pupilId: string) {
 }
 
 async function purgeWithdrawnMedia(tenantId: string, now: Date) {
-  const rows = await prisma.attachment.findMany({ where: { tenantId, kind: "MEDIA", hiddenAt: { lte: addDays(now, -WITHDRAWN_MEDIA_DAYS) } } });
+  const due = await prisma.attachment.findMany({ where: { tenantId, kind: "MEDIA", hiddenAt: { lte: addDays(now, -WITHDRAWN_MEDIA_DAYS) } } });
+  const held = new Set((await prisma.caseHold.findMany({ where: { tenantId, liftedAt: null } })).map((h) => h.pupilId));
+  const rows = due.filter((r) => !held.has(r.pupilId));
   await prisma.attachment.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   for (const r of rows) await deleteStored(r.storageKey);
   return { attachment: rows.length };

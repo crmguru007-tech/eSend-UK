@@ -8,7 +8,7 @@ export default async function CalendarPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
   if (!CALENDAR_ROLES.includes(user.role) || !user.organisationId) {
-    return <AccessDenied homeHref={homeForRole(user.role)} message="Only school admin, SENCo and Headteacher manage the school calendar." />;
+    return <AccessDenied homeHref={homeForRole(user.role)} message="Only school admin, SENCo, Headteacher and the council admin manage calendars." />;
   }
   return (
     <div className="rise-in mx-auto max-w-3xl space-y-6">

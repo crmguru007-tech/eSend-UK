@@ -10,7 +10,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { id } = await params;
   return withAuthz(async () => {
-    const pupil = await requirePupilAccess(user, id, "read");
+    const pupil = await requirePupilAccess(user, id, "full");
     const due = compulsorySchoolAgeEnd(pupil.dateOfBirth);
     const links = ["SENCO", "HEADTEACHER"].includes(user.role)
       ? await prisma.parentPupilLink.findMany({ where: { pupilId: pupil.id }, include: { parentUser: { select: { id: true, name: true, role: true } } } })

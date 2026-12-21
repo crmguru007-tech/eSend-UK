@@ -40,6 +40,11 @@ export function seedTwoSchools(db: FakePrisma) {
     sysadmin: mk("sysadmin", "SYSTEM_ADMIN", null),
   };
   db.user.rows.push(...Object.values(users));
+  // R5: each school has named a safeguarding lead (a member of staff who is not otherwise used in tests).
+  db.user.rows.push(
+    { ...mk("dslA", "TEACHER", "schoolA"), designatedSafeguardingLead: true },
+    { ...mk("dslB", "TEACHER", "schoolB"), designatedSafeguardingLead: true }
+  );
   db.pupil.rows.push(
     { id: "jamie", tenantId: "schoolA", legalName: "Jamie Smith", status: "ACTIVE" },
     { id: "bea", tenantId: "schoolB", legalName: "Bea Jones", status: "ACTIVE" }
@@ -61,7 +66,7 @@ export function seedTwoSchools(db: FakePrisma) {
     { id: "provBea", pupilId: "bea", tenantId: "schoolB", planVersionId: "planBea", itemRef: "F-001" }
   );
   db.outcome.rows.push({ id: "outJamie", pupilId: "jamie", tenantId: "schoolA", planVersionId: "planJamie" });
-  db.deliveryRecord.rows.push({ id: "drJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "taA", approvalStatus: "SUBMITTED", version: 1 });
+  db.deliveryRecord.rows.push({ id: "drJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "taA", status: "DELIVERED", approvalStatus: "SUBMITTED", version: 1 });
   db.concern.rows.push({ id: "conJamie", pupilId: "jamie", tenantId: "schoolA" });
   db.report.rows.push({ id: "repJamie", pupilId: "jamie", tenantId: "schoolA", authorId: "sencoA" });
   db.reviewPack.rows.push({ id: "packJamie", pupilId: "jamie", tenantId: "schoolA" });

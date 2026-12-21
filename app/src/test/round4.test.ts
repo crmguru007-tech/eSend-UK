@@ -69,6 +69,8 @@ describe("withdraw and edit entries (E4, D4)", () => {
   });
 
   it("withdraws with a reason instead of deleting; families stop seeing it", async () => {
+    // A TA's note never reaches the family (360 feedback, video 3), so this one is the SENCo's own.
+    Object.assign(db.observation.rows[0], { authorId: "sencoA", authorRole: "SENCO" });
     expect(await timelineIds(u.parentA)).toContain("obs");
     as(u.sencoA);
     expect((await entriesRoute.POST(req("POST", { kind: "observation", id: "obs", action: "withdraw" }))).status).toBe(400);
@@ -138,9 +140,10 @@ describe("concerns, disputes and plan-change recommendations (K1, K5, K6, J5)", 
     expect((await concernsRoute.PATCH(req("PATCH", { id, status: "RESPONDED" }))).status).toBe(409);
   });
 
-  it("does not let the LA raise safeguarding referrals through eSEND, and needs a body", async () => {
+  it("lets anyone who can see the pupil raise a safeguarding concern (R1), and needs a body", async () => {
     as(u.la1);
-    expect((await concernsRoute.POST(req("POST", { pupilId: "jamie", type: "SAFEGUARDING_ROUTE", body: "x" }))).status).toBe(403);
+    expect((await concernsRoute.POST(req("POST", { pupilId: "jamie", type: "SAFEGUARDING_ROUTE", body: "x" }))).status).toBe(200);
+    expect((await concernsRoute.POST(req("POST", { pupilId: "jamie", type: "DISPUTE", body: "x" }))).status).toBe(403);
     as(u.sencoA);
     expect((await concernsRoute.POST(req("POST", { pupilId: "jamie", type: "CONCERN", body: " " }))).status).toBe(400);
   });
@@ -202,7 +205,7 @@ describe("delivery set-up prompts and schedule mismatch (J3, C6)", () => {
 });
 
 describe("head's escalations (F3)", () => {
-  it("lists escalated or week-overdue actions, two-week-old gaps and overdue concerns for one school", async () => {
+  it("lists overdue or escalated actions with their stage, two-week-old gaps and overdue concerns for one school", async () => {
     const now = new Date("2026-12-09T12:00:00Z");
     const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
     db.actionItem.rows.push(
@@ -220,7 +223,13 @@ describe("head's escalations (F3)", () => {
       { id: "c2", pupilId: "jamie", tenantId: "schoolA", type: "SAFEGUARDING_ROUTE", status: "RAISED", respondDueAt: daysAgo(1), escalated: false }
     );
     const o = await schoolOversight("schoolA", now);
-    expect(o.escalatedActions.map((a) => a.id)).toEqual(["act1", "act3"]);
+    // 360 feedback (videos 4, 7): an overdue action goes to the SENCo and the SLT lead for SEND straight away,
+    // and to the headteacher only after a week with nobody acting on it.
+    expect(o.escalatedActions.map((a) => [a.id, a.stage])).toEqual([["act1", "HEAD"], ["act2", "SLT"], ["act3", "SLT"]]);
+    const head = { id: "headA", role: "HEADTEACHER", sltSendLead: false, schoolHasSltLead: true };
+    expect((await schoolOversight("schoolA", now, [], head)).escalatedActions.map((a) => a.id)).toEqual(["act1"]);
+    const headAlone = { ...head, schoolHasSltLead: false };
+    expect((await schoolOversight("schoolA", now, [], headAlone)).escalatedActions.map((a) => a.id)).toEqual(["act1", "act2", "act3"]);
     expect(o.persistentGaps).toEqual([expect.objectContaining({ pupilId: "jamie", count: 1 })]);
     expect(o.overdueConcerns.map((c) => c.id)).toEqual(["c1"]);
     expect((await schoolOversight("schoolA", now, ["jamie"])).escalatedActions).toEqual([]);

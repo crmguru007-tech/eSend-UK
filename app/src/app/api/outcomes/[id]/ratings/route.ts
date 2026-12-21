@@ -16,6 +16,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const evidence = typeof body.evidenceRef === "string" ? body.evidenceRef.trim() : "";
     if (!evidence) return NextResponse.json({ error: "EVIDENCE_REQUIRED" }, { status: 400 });
     if (evidence.length > MAX_EVIDENCE) return NextResponse.json({ error: "EVIDENCE_TOO_LONG" }, { status: 400 });
+    // N10: a rating may cite one of this outcome's steps.
+    let stepId: string | null = null;
+    if (body.stepId) {
+      const step = await prisma.outcomeStep.findUnique({ where: { id: String(body.stepId) } });
+      if (!step || step.outcomeId !== outcome.id) return NextResponse.json({ error: "STEP_NOT_FOR_OUTCOME" }, { status: 400 });
+      stepId = step.id;
+    }
     // Only the home school's SENCo self-approves.
     const selfApprove = user.role === "SENCO" && user.organisationId === pupil.tenantId;
     const rating = await prisma.outcomeRating.create({
@@ -23,6 +30,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         outcomeId: outcome.id,
         rating: body.rating,
         evidenceRef: evidence,
+        stepId,
         proposedById: user.id,
         status: selfApprove ? "APPROVED" : "SUBMITTED",
         approvedById: selfApprove ? user.id : null,

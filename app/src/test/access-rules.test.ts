@@ -82,9 +82,10 @@ describe("dual registration (A10)", () => {
 });
 
 describe("hidden plan sections (A3)", () => {
-  it("school admins hide C, D, J, K by default and the head can change any staff member's list", async () => {
+  it("school admins hide C, D, J, K by default, classroom staff see only what concerns them, and the head can change any staff member's list", async () => {
     expect(await restrictedSectionsFor(u.adminA)).toEqual(["C", "D", "J", "K"]);
-    expect(await restrictedSectionsFor(u.taA)).toEqual([]);
+    // 360 feedback (video 3): a TA or teacher sees the parts of the plan about education by default.
+    expect(await restrictedSectionsFor(u.taA)).toEqual(["C", "D", "G", "H", "J", "K"]);
     as(u.sencoA);
     expect((await sectionsRoute.PUT(req({ sections: ["C"] }, "PUT"), p("taA"))).status).toBe(403);
     as(u.adminA);

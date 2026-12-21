@@ -82,6 +82,9 @@ describe("LA amendments (J1, J2)", () => {
     const d = await (await drafts.POST(req({ pupilId: "jamie", changes }))).json();
     expect((await amend.POST(req({ pupilId: "jamie", reason: "other", effectiveDate: "2027-01-01", changes: [{ target: "provision", op: "remove", itemRef: "F-001" }] }))).status).toBe(200);
     expect(db.provisionItem.rows.filter((r) => r.planVersionId === current().id).map((r) => r.itemRef)).toEqual(["S-001"]);
+    // X1: the amendment went through the council gateway and was logged as a council event.
+    expect(db.councilEvent.rows.filter((e) => e.kind === "PLAN_AMENDED").map((e) => [e.implementation, e.source, e.entityId])).toEqual([["NATIVE", "LA_SCREEN", current().id]]);
+    expect(db.auditEvent.rows.some((a) => a.action === "COUNCIL_PLAN_AMENDED")).toBe(true);
     const stale = await drafts.POST(req({ pupilId: "jamie", draftId: d.draft.id, reason: "x", effectiveDate: "2027-01-01", issue: true }));
     expect((await stale.json()).error).toBe("PLAN_CHANGED_SINCE_DRAFT");
   });

@@ -42,7 +42,12 @@ async function authorise(user: SessionUser, kind: EntryKind, id: string, allowSe
  * Withdraw a published or pending entry with a reason instead of deleting it (E4).
  * The record stays, marked WITHDRAWN, so the trail is intact; families stop seeing it.
  */
-export async function withdrawEntry(user: SessionUser, kind: EntryKind, id: string, reason: string) {
+/**
+ * Q15: "entered in error" (wrong pupil, wrong date, duplicate) is a withdrawal with its own label. The entry
+ * is hidden from normal views but kept, with its history, until the record's retention date.
+ */
+export async function withdrawEntry(user: SessionUser, kind: EntryKind, id: string, reason: string, enteredInError = false) {
+  const label = enteredInError ? "Entered in error" : "Withdrawn";
   const entry = await authorise(user, kind, id, true);
   if (kind === "comment") {
     await prisma.comment.update({ where: { id }, data: { withdrawnAt: new Date() } });
@@ -61,7 +66,7 @@ export async function withdrawEntry(user: SessionUser, kind: EntryKind, id: stri
         version,
         snapshotJson: snapshot({ ...current, approvalStatus: "WITHDRAWN" }),
         editedById: user.id,
-        comment: `Withdrawn: ${reason}`,
+        comment: `${label}: ${reason}`,
       },
     });
   }
@@ -69,11 +74,11 @@ export async function withdrawEntry(user: SessionUser, kind: EntryKind, id: stri
     tenantId: entry.tenantId,
     actorId: user.id,
     actorRole: user.role,
-    action: "ENTRY_WITHDRAWN",
+    action: enteredInError ? "ENTRY_ENTERED_IN_ERROR" : "ENTRY_WITHDRAWN",
     entityType: kind,
     entityId: id,
     before: { approvalStatus: entry.approvalStatus },
-    after: { approvalStatus: "WITHDRAWN", reason },
+    after: { approvalStatus: "WITHDRAWN", reason, enteredInError },
   });
 }
 

@@ -1,3 +1,4 @@
+import { isPrivateStaffNote } from "@/lib/staff-notes";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
@@ -77,7 +78,7 @@ export default async function ParentPortal() {
                   <p className="font-medium">{d.status}</p>
                   <p className="mt-1 text-[var(--ink-muted)]">
                     {new Date(d.occurredAt).toLocaleDateString("en-GB")}
-                    {d.note ? ` · ${d.note}` : ""}
+                    {d.note && !isPrivateStaffNote(d.authorRole) ? ` · ${d.note}` : ""}
                   </p>
                 </Card>
               </li>

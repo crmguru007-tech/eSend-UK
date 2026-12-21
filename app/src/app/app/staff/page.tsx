@@ -20,7 +20,7 @@ export default async function StaffPage() {
           Invite people, set end dates for temporary staff, arrange cover and hand over a leaver&apos;s work.
         </p>
       </div>
-      <StaffAdmin canInviteSenior={user.role === "HEADTEACHER" || user.role === "SCHOOL_ADMIN"} selfId={user.id} />
+      <StaffAdmin canInviteSenior={user.role === "HEADTEACHER" || user.role === "SCHOOL_ADMIN"} selfId={user.id} canNameDsl={user.role === "HEADTEACHER"} />
       {(user.role === "HEADTEACHER" || user.role === "SCHOOL_ADMIN") && <YearRollover />}
     </div>
   );

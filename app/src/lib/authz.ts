@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Pupil, Role } from "@prisma/client";
 import { prisma } from "./db";
-import type { SessionUser } from "./auth";
+import { hasRecentAuth, type SessionUser } from "./auth";
 import { canAmendPlan, canImportPlan, isParentPool } from "./rbac";
 
 /**
@@ -19,10 +19,38 @@ import { canAmendPlan, canImportPlan, isParentPool } from "./rbac";
  *  - "plan":   may import/activate/amend the official EHCP (Layer 1): the LA that the home school
  *              belongs to, or the SENCo / school admin of the home school.
  */
-export type AccessMode = "read" | "record" | "home" | "plan";
+/** "full": read the whole record; a commissioned provider (U9) is limited to the provision they deliver. */
+export type AccessMode = "read" | "record" | "home" | "plan" | "full";
+/**
+ * U9 and L38: outside professionals (commissioned providers, health, social care and others) see only what they
+ * are involved in: the provision they deliver, the outcomes, their advice and their own entries, unless the
+ * school's SENCo or head has granted them the whole record of that child.
+ */
+export const LIMITED_PROVIDER_ROLES: Role[] = ["OTHER_PROVIDER", "HEALTH_PROFESSIONAL", "SOCIAL_WORKER", "EXTERNAL_PROFESSIONAL"];
+
+/** True when this person sees the narrow view of this child. */
+export async function limitedView(user: Pick<SessionUser, "id" | "role">, pupilId: string, now = new Date()) {
+  if (!LIMITED_PROVIDER_ROLES.includes(user.role)) return false;
+  const grants = await prisma.fullRecordGrant.findMany({ where: { pupilId, userId: user.id, endedAt: null } });
+  if (grants.some((g) => !g.endsAt || g.endsAt > now)) return false;
+  // A READ case link (U13) is itself the school's decision to let this person read the record.
+  const links = await prisma.caseLink.findMany({ where: { pupilId, userId: user.id, endedAt: null, scope: "READ" } });
+  return !links.some((l) => l.startsAt <= now && (!l.endsAt || l.endsAt > now));
+}
 
 export const HOME_LEAD_ROLES: Role[] = ["SENCO", "HEADTEACHER", "SCHOOL_ADMIN", "DPO"];
-const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN"];
+const PLAN_SCHOOL_ROLES: Role[] = ["SENCO", "SCHOOL_ADMIN", "HEADTEACHER"];
+
+/** 360 feedback (video 2): may this role load plans for this school, under the school's own choice? */
+export async function planLoaderAllowed(role: Role, schoolId: string) {
+  if (role === "SENCO") return true;
+  const { getSettings } = await import("./settings");
+  const s = await getSettings(schoolId);
+  if (role === "SCHOOL_ADMIN") return s.planLoadSchoolAdmin === 1;
+  if (role === "HEADTEACHER") return s.planLoadHeadteacher === 1;
+  if (role === "LA_USER" || role === "LA_ADMIN") return s.planLoadCouncil === 1;
+  return false;
+}
 
 export class AuthzError extends Error {
   constructor(
@@ -34,6 +62,18 @@ export class AuthzError extends Error {
 }
 
 const forbidden = (code = "FORBIDDEN") => new AuthzError(code, 403);
+
+/** Q11: for a download opened as a link, send the person to confirm who they are, then back to the download. */
+export function reauthRedirect(user: SessionUser, req: Request) {
+  if (hasRecentAuth(user)) return null;
+  const url = new URL(req.url);
+  return NextResponse.redirect(new URL(`/reauth?next=${encodeURIComponent(url.pathname + url.search)}`, url), 303);
+}
+
+/** Q11: exporting, amending, issuing and permission changes need a sign-in or re-authentication in the last 15 minutes. */
+export function requireRecentAuth(user: SessionUser) {
+  if (!hasRecentAuth(user)) throw new AuthzError("REAUTH_REQUIRED", 401);
+}
 const notFound = () => new AuthzError("NOT_FOUND", 404);
 
 /** Turn an AuthzError into a JSON response; rethrow anything else. */
@@ -64,13 +104,31 @@ async function inPupilsLa(user: SessionUser, pupil: Pupil) {
   return Boolean(school?.laId && school.laId === user.organisationId);
 }
 
+/** Q12: an open break-glass grant for this person and child. */
+async function activeGrant(userId: string, pupilId: string, now = new Date()) {
+  const rows = await prisma.breakGlassAccess.findMany({ where: { userId, pupilId, endedAt: null } });
+  return rows.some((r) => r.startsAt && r.endsAt && r.startsAt <= now && r.endsAt > now);
+}
+
 export async function requirePupilAccess(
   user: SessionUser,
   pupilId: string,
   mode: AccessMode = "read"
 ): Promise<Pupil> {
+  if (mode === "full") {
+    const pupil = await requirePupilAccess(user, pupilId, "read");
+    if (await limitedView(user, pupil.id)) throw forbidden("PROVIDER_LIMITED_VIEW");
+    return pupil;
+  }
   if (!pupilId || typeof pupilId !== "string") throw notFound();
-  if (user.role === "SYSTEM_ADMIN") throw forbidden("SYSADMIN_NO_PUPIL");
+  if (user.role === "SYSTEM_ADMIN") {
+    // Q12: supplier support only through a time-limited grant the school approved. Read only.
+    if (mode === "read" && (await activeGrant(user.id, pupilId))) {
+      const p = await prisma.pupil.findUnique({ where: { id: pupilId } });
+      if (p) return p;
+    }
+    throw forbidden("SYSADMIN_NO_PUPIL");
+  }
 
   const pupil = await prisma.pupil.findUnique({ where: { id: pupilId } });
   if (!pupil) throw notFound();
@@ -92,12 +150,19 @@ export async function requirePupilAccess(
   // Local authority: only pupils at schools in its own area; may read and work on the plan.
   if (isLaRole(user.role)) {
     if (mode !== "read" && mode !== "plan") throw forbidden();
-    if (!(await inPupilsLa(user, pupil))) throw forbidden();
+    // 360 feedback (video 2): the council sends plans straight in only where the school allows it.
+    if (mode === "plan" && !(await planLoaderAllowed(user.role, pupil.tenantId))) throw forbidden("SCHOOL_DOES_NOT_ALLOW");
+    if (!(await inPupilsLa(user, pupil))) {
+      // Q12: emergency safeguarding access to a child outside the council's area, read only.
+      if (mode === "read" && (await activeGrant(user.id, pupilId))) return pupil;
+      throw forbidden();
+    }
     return pupil;
   }
 
   if (mode === "plan") {
     if (!canImportPlan(user.role) || !PLAN_SCHOOL_ROLES.includes(user.role) || !home) throw forbidden();
+    if (!(await planLoaderAllowed(user.role, pupil.tenantId))) throw forbidden("SCHOOL_DOES_NOT_ALLOW");
     return pupil;
   }
 
@@ -112,7 +177,31 @@ export async function requirePupilAccess(
   const assignment = await prisma.pupilAssignment.findFirst({
     where: { pupilId, userId: user.id, active: true },
   });
-  if (assignment) return pupil;
+  if (assignment) {
+    // R5: school staff cannot open children's records until the school has named a safeguarding lead.
+    if (home && !(await prisma.user.findFirst({ where: { organisationId: pupil.tenantId, designatedSafeguardingLead: true, accessRevokedAt: null } }))) throw forbidden("DSL_NOT_NAMED");
+    return pupil;
+  }
+
+  // KCSIE Part 2: the designated safeguarding lead must be able to see safeguarding information on any child at
+  // their school, so a named lead may read (not record on) every record there.
+  if (home && mode === "read" && (await prisma.user.findFirst({ where: { id: user.id, designatedSafeguardingLead: true } }))) return pupil;
+
+  // U13: a case link with a scope and an end date. READ links read; PROVISION links may also record.
+  // Advice links reach only the advice screens (lib/advice.ts), never the whole record.
+  const now = new Date();
+  const links = await prisma.caseLink.findMany({ where: { pupilId, userId: user.id, endedAt: null } });
+  const link = links.find((l) => (l.scope === "READ" || l.scope === "PROVISION") && l.startsAt <= now && (!l.endsAt || l.endsAt > now));
+  if (link && (mode === "read" || (mode === "record" && link.scope === "PROVISION"))) return pupil;
+
+  // U11: someone acting for a colleague in the same service has that colleague's access, for the set period.
+  const delegations = (await prisma.delegation.findMany({ where: { toUserId: user.id, endedAt: null } })).filter((d) => d.startsAt <= now && d.endsAt > now);
+  for (const d of delegations) {
+    if (await prisma.pupilAssignment.findFirst({ where: { pupilId, userId: d.fromUserId, active: true } })) return pupil;
+    const theirs = await prisma.caseLink.findMany({ where: { pupilId, userId: d.fromUserId, endedAt: null } });
+    const l = theirs.find((x) => (x.scope === "READ" || x.scope === "PROVISION") && x.startsAt <= now && (!x.endsAt || x.endsAt > now));
+    if (l && (mode === "read" || (mode === "record" && l.scope === "PROVISION"))) return pupil;
+  }
 
   // Dual registration (A10): leaders at the other registered school may read; they may also record
   // only if the home school allowed it. Plan work and home-school decisions stay with the home school.
@@ -165,6 +254,8 @@ export async function requireConcernAccess(user: SessionUser, concernId: string,
   const concern = await prisma.concern.findUnique({ where: { id: asId(concernId) } });
   if (!concern) throw notFound();
   const pupil = await requirePupilAccess(user, concern.pupilId, mode);
+  // R3/R4: a concern held back from this person is not there for them.
+  if (await prisma.recordHold.findFirst({ where: { pupilId: concern.pupilId, hiddenFromUserId: user.id, entityType: "concern", entityId: concern.id, liftedAt: null } })) throw notFound();
   return { concern, pupil };
 }
 
@@ -295,6 +386,13 @@ export async function requireFamilyWrite(user: SessionUser, pupilId: string) {
 }
 
 /** J6: an LA user may amend plans only while their LA admin has not withdrawn the permission. */
+/** V11 (part): LA users with the Decide permission record statutory decisions. */
+export async function mayDecide(user: SessionUser) {
+  if (!canAmendPlan(user.role)) return false;
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { planDecideAllowed: true } });
+  return row?.planDecideAllowed !== false;
+}
+
 export async function mayAmendPlans(user: SessionUser) {
   if (!canAmendPlan(user.role)) return false;
   const row = await prisma.user.findUnique({ where: { id: user.id }, select: { planAmendAllowed: true } });

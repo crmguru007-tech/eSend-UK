@@ -15,12 +15,28 @@ type Item = {
   createdAt: string;
   sensitive: boolean;
   why: string | null;
+  text?: string;
 };
 const KIND: Record<string, string> = { delivery: "Session record", observation: "Note", comment: "Family comment", rating: "Progress rating", voice: "Pupil's views" };
 
 function Row({ item, onDone }: { item: Item; onDone: (id: string) => void }) {
   const [checked, setChecked] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.text ?? "");
+  const editable = item.text !== undefined && (item.kind === "delivery" || item.kind === "observation");
+  // 360 feedback (video 4): the SENCo can put a note right themselves instead of sending it back.
+  async function saveEdit(approve: boolean) {
+    const res = await fetch(`/api/notes/${item.kind}/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: draft, why: "Amended by the SENCo while approving", approve }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return setErr(String(d.error ?? res.status).replace(/_/g, " ").toLowerCase());
+    if (approve) onDone(item.id);
+    else setEditing(false);
+  }
   async function act(decision: string) {
     const res = await fetch("/api/approvals", {
       method: "POST",
@@ -44,7 +60,26 @@ function Row({ item, onDone }: { item: Item; onDone: (id: string) => void }) {
         </span>
         {item.why && <Badge tone="warn">{item.why}</Badge>}
       </div>
-      <p className="whitespace-pre-wrap">{item.summary}</p>
+      {editing ? (
+        <div className="space-y-2">
+          <label className="block text-xs font-medium" htmlFor={`edit-${item.id}`}>Amend the note</label>
+          <textarea id={`edit-${item.id}`} className="w-full rounded-md border border-[var(--line)] bg-white px-2 py-1" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!draft.trim() || (item.sensitive && !checked)} onClick={() => void saveEdit(true)}>
+              Save and approve
+            </Button>
+            <Button size="sm" variant="secondary" disabled={!draft.trim()} onClick={() => void saveEdit(false)}>
+              Save without approving
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">The earlier wording is kept in the record&apos;s history and the author is told.</p>
+        </div>
+      ) : (
+        <p className="whitespace-pre-wrap">{item.summary}</p>
+      )}
       {item.sensitive && (
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
@@ -55,6 +90,11 @@ function Row({ item, onDone }: { item: Item; onDone: (id: string) => void }) {
         <Button size="sm" disabled={item.sensitive && !checked} onClick={() => void act("APPROVE")}>
           Approve
         </Button>
+        {editable && !editing && (
+          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+            Amend it myself
+          </Button>
+        )}
         <Button size="sm" variant="secondary" onClick={() => void act("RETURN")}>
           Return to author
         </Button>

@@ -77,7 +77,7 @@ describe("annual reviews (I1, I2, I3, I6, I7, H2)", () => {
     expect((await contribute.POST(post({ contributionId: mine, body: "Jamie is happier at lunch." }))).status).toBe(200);
 
     as(u.sencoA);
-    await reviews.POST(post({ action: "freeze", packId }));
+    await reviews.POST(post({ action: "freeze", packId, redactionChecked: true }));
     as(u.parentA);
     expect((await contribute.POST(post({ contributionId: mine, body: "late change" }))).status).toBe(409);
   });
@@ -89,7 +89,9 @@ describe("annual reviews (I1, I2, I3, I6, I7, H2)", () => {
     as(u.parentA);
     await contribute.POST(post({ contributionId: contrib.id, body: "Going well" }));
     as(u.sencoA);
-    const res = await reviews.POST(post({ action: "freeze", packId }));
+    // 360 feedback (video 6): nothing is circulated until someone has checked what must be redacted.
+    expect((await (await reviews.POST(post({ action: "freeze", packId }))).json()).error).toBe("REDACTION_CHECK_REQUIRED");
+    const res = await reviews.POST(post({ action: "freeze", packId, redactionChecked: true }));
     const snap = (await res.json()).pack.snapshotJson;
     expect(snap.provision[0]).toMatchObject({ delivered: 1, notDelivered: 1 });
     expect(snap.provision[0].reasons).toHaveLength(1);

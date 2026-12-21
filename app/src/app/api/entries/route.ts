@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     if (b.action === "withdraw") {
       const reason = cleanText(b.reason, 500);
       if (!reason) throw new AuthzError("REASON_REQUIRED", 400);
-      await withdrawEntry(user, kind, id, reason);
+      await withdrawEntry(user, kind, id, reason, b.enteredInError === true);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "edit") {
