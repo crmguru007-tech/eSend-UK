@@ -3,18 +3,30 @@
 The public marketing site for eSEND 360: a static site (HTML, CSS and a little JavaScript) with no build step,
 no cookies, no analytics and no third-party requests. Fonts are self-hosted.
 
+Built to the stakeholder's **design suggestion 4** (white, navy, blue, yellow and pink, photos in blob frames,
+a pink line that draws itself down the page as you scroll).
+
 ```text
 website/
-  index.html          home page: product, features, how it works, roles, security, pilot, FAQ, contact form
-  privacy.html        privacy notice for the contact form
-  thanks.html         shown after the form is sent without JavaScript
-  assets/js/config.js the only file to edit per deployment
-  assets/js/site.js   menu, tabs, scroll effects and the form
-  assets/css/site.css
+  index.html          Home: story, the child first, "Then everyone joins in" carousel, an ordinary Tuesday,
+                      "Which one are you?" role tabs, Secure & Trusted, Come and see it
+  features.html       Four jobs: Ask, Write, Do, Review
+  team.html           Our team (founder, plus placeholders for the people you'll meet)
+  contact.html        Let's talk: the Book a demo form
+  policies.html       The small print, in big letters
+  careers.html        Careers and open roles (placeholders)
+  signup.html         Sign up (asks to set up a school) and Log in (goes to the app)
+  privacy.html        privacy notice for the website's forms
+  thanks.html         shown after a form is sent without JavaScript
+  assets/js/config.js the only file to edit per deployment (app address, company details, phone, email)
+  assets/img/photos/  photos from Pexels and Unsplash; see PHOTO_CREDITS.txt
   nginx-esend360.conf example server block, with security headers
 ```
 
-## How the contact form reaches the app
+## How the forms reach the app
+
+Both forms post to the app. **Book a demo** arrives as interest "Book a demo"; **Sign up** arrives as
+"Set up a school", for a platform administrator to create the school and send its first invite.
 
 ```text
 visitor ──▶ website (this folder, static) ──POST JSON──▶ eSEND app /api/public/enquiries
@@ -38,12 +50,12 @@ form still works: the app redirects back to `thanks.html`.
    ENQUIRY_NOTIFY_EMAIL=hello@esend360.example   # optional
    ```
 2. **Website settings.** Edit `assets/js/config.js`: `appUrl` (the app that signs people in and receives the form),
-   `controller` (the legal name of the organisation responsible for enquiry data) and `privacyEmail`. The privacy
-   notice shows a fallback until those two are filled in.
+   `companyName`, `companyNumber`, `controller`, `privacyEmail`, `phone` and `email`. Lines that use an empty
+   value are hidden.
 3. **Serve the folder.** Copy `nginx-esend360.conf` to `/etc/nginx/sites-available/esend360`, set the domain and
    `APP_DOMAIN`, link it into `sites-enabled`, then `nginx -t && systemctl reload nginx` and
    `certbot --nginx -d <domain> -d www.<domain>`. Any static host works too.
-4. **Social preview.** `og:image` is relative; change it to the full `https://<domain>/assets/img/og.png` once the
+4. **Social preview.** `og:image` is relative; change it to the full `https://<domain>/assets/img/og.jpg` once the
    domain is known, as some sites only read absolute addresses.
 
 If `index.html`'s one inline script changes, update its `sha256-…` hash in the nginx Content-Security-Policy.

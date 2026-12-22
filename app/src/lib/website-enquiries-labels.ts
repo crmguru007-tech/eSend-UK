@@ -15,6 +15,8 @@ export const INTERESTS = {
   PRICING: "Pricing and procurement",
   PARTNERSHIP: "Partnership",
   GENERAL: "General question",
+  SIGNUP: "Set up a school",
+  CAREERS: "Careers",
 } as const;
 
 export const STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "CLOSED", "SPAM"] as const;

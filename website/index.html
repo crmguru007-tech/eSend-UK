@@ -1,751 +1,230 @@
 <!doctype html>
-<html lang="en-GB" class="no-js">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>eSEND 360 · The live EHCP record for schools, families and councils</title>
-    <meta
-      name="description"
-      content="eSEND 360 keeps one live, shared record of every Education, Health and Care Plan: what support was promised, what was delivered, and what difference it made. Built for SENCos, families, councils and health and care teams in England."
-    />
-    <meta name="theme-color" content="#061423" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="eSEND 360 · Every promise in the plan, every session delivered" />
-    <meta property="og:description" content="One live, shared EHCP record for schools, families, councils and health and care." />
-    <meta property="og:image" content="assets/img/og.png" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <title>eSEND 360 · Every child has a story</title>
+    <meta name="description" content="eSEND 360 keeps every child’s EHCP story in one place, so school, home and everyone who helps are on the same page." />
+    <meta name="theme-color" content="#141b4d" />
+    <meta property="og:title" content="eSEND 360 · Every child has a story" />
+    <meta property="og:description" content="eSEND 360 keeps every child’s EHCP story in one place, so school, home and everyone who helps are on the same page." />
+    <meta property="og:image" content="assets/img/og.jpg" />
     <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="assets/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/site.css" />
-    <script>document.documentElement.classList.remove("no-js");</script>
+    <script>document.documentElement.classList.add("js");</script>
     <script src="assets/js/config.js"></script>
     <script src="assets/js/site.js" defer></script>
   </head>
   <body>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10" /></symbol>
-        <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></symbol>
-        <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6L12 3Z" /><path d="m8.8 12 2.3 2.3 4.3-4.6" /></symbol>
-        <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></symbol>
-        <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></symbol>
-        <symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="2" /><rect x="14" y="4" width="7" height="7" rx="2" /><rect x="8.5" y="15" width="7" height="6" rx="2" /><path d="M6.5 11v2h11v-2M12 13v2" /></symbol>
-        <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></symbol>
-        <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></symbol>
-        <symbol id="i-school" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 5l9 5-9 5-9-5Z" /><path d="M7 12.5V17c0 1.2 2.2 2.5 5 2.5s5-1.3 5-2.5v-4.5M21 10v5" /></symbol>
-        <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10Z" /></symbol>
-        <symbol id="i-council" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V10M9.5 20V10M14.5 20V10M19 20V10M2.5 10 12 4l9.5 6h-19Z" /></symbol>
-        <symbol id="i-health" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><path d="M12 8v8M8 12h8" /></symbol>
-        <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></symbol>
-        <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2" /></symbol>
-        <symbol id="i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h10a2 2 0 0 0 2-2v-1H10v1a2 2 0 0 1-4 0V5a2 2 0 0 0-2-2h12a2 2 0 0 1 2 2v13" /><path d="M10 8h5M10 12h5" /></symbol>
-        <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" /></symbol>
-        <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0" /></symbol>
-        <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></symbol>
-        <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
-      </defs>
-    </svg>
-
     <a class="skip" href="#main">Skip to content</a>
-
-    <header class="site-header" id="top">
+    <header class="site-header">
       <nav class="wrap nav" aria-label="Main">
-        <a class="brand" href="#top" aria-label="eSEND 360 home">
-          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-            <defs>
-              <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4" /><stop offset="1" stop-color="#38bdf8" /></linearGradient>
-            </defs>
-            <rect width="40" height="40" rx="12" fill="url(#bm)" />
-            <circle cx="20" cy="20" r="11" fill="none" stroke="#04201d" stroke-width="2.6" stroke-dasharray="52 17" stroke-linecap="round" transform="rotate(-50 20 20)" />
-            <circle cx="20" cy="20" r="4.2" fill="#04201d" />
-          </svg>
-          eSEND <small>360</small>
-        </a>
-        <ul class="nav-links" id="nav-links">
-          <li><a href="#why">Why eSEND 360</a></li>
-          <li><a href="#features">Features</a></li>
-          <li><a href="#how">How it works</a></li>
-          <li><a href="#roles">Who it's for</a></li>
-          <li><a href="#security">Security</a></li>
-          <li><a href="#faq">FAQ</a></li>
-        </ul>
-        <div class="nav-cta">
-          <a class="signin" data-app-link href="#">Sign in</a>
-          <a class="btn btn-primary" href="#contact">Book a demo</a>
+        <a class="brand" href="index.html"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke-width="6" stroke-linecap="round"><path d="M20 5a15 15 0 0 1 14.2 10.2" stroke="#2d55e8"/><path d="M33.6 26.6A15 15 0 0 1 12 32.8" stroke="#ef5a92"/><path d="M7 27.5A15 15 0 0 1 13 7" stroke="#fcc12d"/></g></svg>eSEND 360</a>
+        <ul class="links" id="links"><li><a href="index.html" aria-current="page">Home</a></li><li><a href="features.html">Features</a></li><li><a href="team.html">Our team</a></li><li><a href="contact.html">Contact</a></li><li><a href="policies.html">Policies</a></li><li><a href="careers.html">Careers</a></li></ul>
+        <div class="actions">
+          <a class="btn btn-line" data-app-link href="#">Log in</a>
+          <a class="btn btn-blue" href="signup.html">Sign up</a>
         </div>
-        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
-          <svg width="22" height="22"><use href="#i-menu" /></svg>
-        </button>
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="links">Menu</button>
       </nav>
     </header>
-
-    <main id="main">
-      <!-- Hero -->
-      <section class="hero">
-        <div class="wrap hero-grid">
-          <div>
-            <a class="pill" href="#pilot"><b>NOW PILOTING</b> Inviting schools and councils in England</a>
-            <h1>Every promise in the plan. <span class="grad">Every session delivered.</span></h1>
-            <p class="hero-lede">
-              eSEND 360 is one live, shared record of a child's Education, Health and Care Plan. It shows what support was promised, what was actually
-              delivered, and what difference it made, for the school, the family, the council and health and care, all in one place.
-            </p>
-            <div class="hero-ctas">
-              <a class="btn btn-primary" href="#contact">Book a demo <svg><use href="#i-arrow" /></svg></a>
-              <a class="btn btn-ghost" href="#how">See how it works</a>
-            </div>
-            <ul class="hero-notes">
-              <li><svg><use href="#i-check" /></svg>Built around the SEND Code of Practice 0 to 25</li>
-              <li><svg><use href="#i-check" /></svg>Designed for UK GDPR</li>
-              <li><svg><use href="#i-check" /></svg>Two-factor sign-in for all staff</li>
-            </ul>
+    <main id="main" data-thread-host>
+<svg class="thread" aria-hidden="true"><path d="" /></svg>
+      <section class="sec hero">
+        <div class="wrap split">
+          <div class="reveal">
+            <h1>Every child<br />has a story</h1>
+            <p class="lede">eSEND 360 keeps it in one place, so school, home and everyone who helps are on the same page.</p>
+            <a class="btn btn-blue btn-big" href="contact.html">Book a demo</a>
           </div>
+          <figure class="blob yellow  reveal" data-thread><img src="assets/img/photos/hero.jpg" alt="A teacher reading a story to a group of young children" loading="lazy" /></figure>
+        </div>
+      </section>
 
-          <div class="mock" aria-hidden="true">
-            <div class="mock-card">
-              <div class="mock-top"><i></i><i></i><i></i><span>eSEND 360 · Pupil record</span></div>
-              <div class="mock-app">
-                <div class="mock-head">
-                  <div class="avatar">JM</div>
-                  <div><b>Jamie M. · Year 4</b><small>EHCP version 3 · Section F, 6 provision lines</small></div>
-                  <span class="tag">PLAN ACTIVE</span>
-                </div>
-                <div class="mock-row">
-                  <div class="tile">
-                    <small>Delivered this term</small>
-                    <strong>34 of 38</strong>
-                    <em>sessions (89%)</em>
-                    <div class="bar"><span style="width: 89%"></span></div>
-                  </div>
-                  <div class="tile">
-                    <small>Outcomes on track</small>
-                    <strong>4 of 5</strong>
-                    <em>rated with evidence</em>
-                    <div class="bar"><span style="width: 80%"></span></div>
-                  </div>
-                </div>
-                <div class="sessions">
-                  <div class="session"><i class="dot" style="background: #14b8a6"></i><b>Speech and language</b><span>· Mon 09:15</span><em class="st st-ok">Delivered</em></div>
-                  <div class="session"><i class="dot" style="background: #f59e0b"></i><b>Precision teaching</b><span>· Tue 11:00</span><em class="st st-part">Partly</em></div>
-                  <div class="session"><i class="dot" style="background: #f43f5e"></i><b>Sensory circuit</b><span>· Wed 08:45</span><em class="st st-gap">Gap flagged</em></div>
+      <section class="sec">
+        <div class="wrap split photo-first">
+          <figure class="blob pink tall reveal" data-thread><img src="assets/img/photos/child-tablet.jpg" alt="A smiling child holding a tablet" loading="lazy" /></figure>
+          <div class="reveal">
+            <h2>The child<br />goes first</h2>
+            <p class="lede">What they enjoy. What’s hard. What they want to happen next. Typed, spoken or drawn, it’s the first page everyone reads.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" aria-labelledby="joins-h">
+        <div class="wrap">
+          <h2 id="joins-h" class="carousel-head reveal">Then everyone joins in</h2>
+          <div class="carousel-wrap reveal" data-carousel aria-roledescription="carousel" aria-label="Who joins in">
+            <div class="slides">
+            <div class="slide on" role="group" aria-roledescription="slide" aria-label="1 of 7">
+              <figure class="blob yellow wide" data-thread><img src="assets/img/photos/family.jpg" alt="A parent and child working together at a table" loading="lazy" /></figure>
+              <div><h3>Families,<br />from the start</h3><p>Parents add what they know and agree every request before it’s sent.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>1 of 7</span>
                 </div>
               </div>
             </div>
-            <div class="float float-a">
-              <span class="ic" style="background: #dcf8f3; color: #0f766e"><svg width="18" height="18"><use href="#i-check" /></svg></span>
-              <div><b>Session recorded</b><span>3 taps in My Day</span></div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 7" aria-hidden="true">
+              <figure class="blob pink wide"><img src="assets/img/photos/clear-words.jpg" alt="A tutor helping a pupil with his writing" loading="lazy" /></figure>
+              <div><h3>Clear words</h3><p>“Regular help” becomes how often, how long and who.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>2 of 7</span>
+                </div>
+              </div>
             </div>
-            <div class="float float-b">
-              <span class="ic" style="background: #ede9fe; color: #6d28d9"><svg width="18" height="18"><use href="#i-eye" /></svg></span>
-              <div><b>Approved for family</b><span>SENCo checked first</span></div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 7" aria-hidden="true">
+              <figure class="blob blue wide"><img src="assets/img/photos/ticked-off.jpg" alt="An adult reading with a young child" loading="lazy" /></figure>
+              <div><h3>Done, and<br />ticked off</h3><p>Support is logged in seconds, from a phone or a classroom computer.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>3 of 7</span>
+                </div>
+              </div>
             </div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="4 of 7" aria-hidden="true">
+              <figure class="blob yellow wide"><img src="assets/img/photos/numbers.jpg" alt="A child pointing at numbers on a classroom wall" loading="lazy" /></figure>
+              <div><h3>Fair to schools</h3><p>If a child was away, it says so. Nobody is marked down for it.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>4 of 7</span>
+                </div>
+              </div>
+            </div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="5 of 7" aria-hidden="true">
+              <figure class="blob pink wide"><img src="assets/img/photos/review.jpg" alt="Three colleagues talking around laptops" loading="lazy" /></figure>
+              <div><h3>Advice in the<br />right place</h3><p>Therapists and social workers add their advice through a secure link, in the section it belongs to.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>5 of 7</span>
+                </div>
+              </div>
+            </div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="6 of 7" aria-hidden="true">
+              <figure class="blob blue wide"><img src="assets/img/photos/features.jpg" alt="Colleagues looking at a screen together" loading="lazy" /></figure>
+              <div><h3>The council sees<br />the same page</h3><p>Requests and reviews reach the council complete, with the evidence attached.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>6 of 7</span>
+                </div>
+              </div>
+            </div>
+            <div class="slide" role="group" aria-roledescription="slide" aria-label="7 of 7" aria-hidden="true">
+              <figure class="blob yellow wide"><img src="assets/img/photos/class.jpg" alt="A teacher standing with her class" loading="lazy" /></figure>
+              <div><h3>Ready for<br />the review</h3><p>Papers go out two weeks before, so the meeting can be about the child.</p>
+                <div class="pager">
+                  <button class="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+                  <button class="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span>7 of 7</span>
+                </div>
+              </div>
+            </div>
+            </div>
+            <p class="sr-only" aria-live="polite" data-count>1 of 7</p>
           </div>
         </div>
       </section>
 
-      <div class="strip">
-        <div class="wrap strip-inner">
-          <div class="strip-item"><strong>1</strong><span>live record per child, shared safely</span></div>
-          <div class="strip-item"><strong>3 taps</strong><span>to record a session in My Day</span></div>
-          <div class="strip-item"><strong>16</strong><span>roles, each seeing only what they should</span></div>
-          <div class="strip-item"><strong>0 to 25</strong><span>the whole life of a plan, request to review</span></div>
-        </div>
-      </div>
-
-      <!-- Problem -->
-      <section class="section problem" id="why">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <span class="eyebrow">The problem</span>
-            <h2>The plan says one thing. The evidence lives everywhere else.</h2>
-            <p>
-              Section F of an EHCP sets out the support a child must receive. In practice, the promise, the proof that it happened, and the views of the
-              family sit in separate spreadsheets, inboxes and filing cabinets. That makes the questions that matter hardest to answer.
-            </p>
-          </div>
-          <div class="problem-grid">
-            <article class="card reveal">
-              <span class="icon"><svg><use href="#i-search" /></svg></span>
-              <h3>Was the support delivered?</h3>
-              <p>How often, by whom, and what was missed? At an annual review, a complaint or a Tribunal, the answer needs to be instant and provable.</p>
-            </article>
-            <article class="card reveal">
-              <span class="icon"><svg><use href="#i-split" /></svg></span>
-              <h3>Is everyone looking at the same plan?</h3>
-              <p>Schools, families, councils and therapists often work from different versions. Wording gets changed, and nobody can say which version applied when.</p>
-            </article>
-            <article class="card reveal">
-              <span class="icon"><svg><use href="#i-heart" /></svg></span>
-              <h3>Did it make a difference?</h3>
-              <p>Progress on outcomes is hard to evidence when notes, ratings and the child's own voice are scattered across systems and people.</p>
-            </article>
-          </div>
-          <div class="answer reveal">
-            <span class="icon" style="background: rgba(94, 234, 212, 0.14); color: #5eead4"><svg><use href="#i-check" /></svg></span>
-            <p><b>eSEND 360 answers all three</b> with one live record that links every session, note and rating back to the exact plan version it relates to.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 360 -->
-      <section class="section">
-        <div class="wrap orbit-grid">
-          <div class="orbit reveal" aria-hidden="true">
-            <svg viewBox="-24 -24 568 568">
-              <defs>
-                <radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#5eead4" /><stop offset="1" stop-color="#14b8a6" /></radialGradient>
-                <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6" /><stop offset=".5" stop-color="#38bdf8" /><stop offset="1" stop-color="#8b5cf6" /></linearGradient>
-              </defs>
-              <circle cx="260" cy="260" r="236" fill="none" stroke="#e3e9ef" stroke-width="1.5" />
-              <circle cx="260" cy="260" r="170" fill="none" stroke="#e3e9ef" stroke-width="1.5" stroke-dasharray="4 8" />
-              <g class="spin"><circle cx="260" cy="260" r="236" fill="none" stroke="url(#ring)" stroke-width="3" stroke-dasharray="140 1343" stroke-linecap="round" /></g>
-              <circle cx="260" cy="260" r="86" fill="#ecfdf9" />
-              <circle cx="260" cy="260" r="62" fill="url(#core)" />
-              <text x="260" y="254" text-anchor="middle" font-family="Sora, sans-serif" font-size="20" font-weight="700" fill="#04201d">The child</text>
-              <text x="260" y="278" text-anchor="middle" font-family="Figtree, sans-serif" font-size="13" font-weight="600" fill="#0b5f59">at the centre</text>
-              <g font-family="Figtree, sans-serif" font-size="15" font-weight="700" fill="#0d2136" text-anchor="middle">
-                <g transform="translate(260 24)"><circle r="42" fill="#fff" stroke="#cfe7e3" stroke-width="1.5" /><text y="5">School</text></g>
-                <g transform="translate(496 260)"><circle r="42" fill="#fff" stroke="#cfe7e3" stroke-width="1.5" /><text y="5">Council</text></g>
-                <g transform="translate(260 496)"><circle r="42" fill="#fff" stroke="#cfe7e3" stroke-width="1.5" /><text y="-2">Health</text><text y="15">&amp; care</text></g>
-                <g transform="translate(24 260)"><circle r="42" fill="#fff" stroke="#cfe7e3" stroke-width="1.5" /><text y="5">Family</text></g>
-              </g>
-              <g stroke="#b8e6df" stroke-width="1.5" stroke-dasharray="3 6">
-                <path d="M260 66v108M454 260H346M260 454V346M66 260h108" />
-              </g>
-            </svg>
-          </div>
-          <div>
-            <div class="section-head reveal" style="margin-bottom: 28px">
-              <span class="eyebrow">Why "360"</span>
-              <h2>A full-circle view of every child's support</h2>
-              <p>Everyone around the child works from the same record, but each person sees only what their role allows. Access is checked on the server for every request.</p>
-            </div>
-            <div class="who-list">
-              <div class="who reveal">
-                <span class="icon"><svg><use href="#i-school" /></svg></span>
-                <div><h3>Schools deliver and evidence</h3><p>SENCos, teachers and teaching assistants plan, record and approve the support in Section F.</p></div>
-              </div>
-              <div class="who reveal">
-                <span class="icon"><svg><use href="#i-heart" /></svg></span>
-                <div><h3>Families see what's happening</h3><p>Parents and carers see the plan and approved records, comment, and contribute to reviews.</p></div>
-              </div>
-              <div class="who reveal">
-                <span class="icon"><svg><use href="#i-council" /></svg></span>
-                <div><h3>Councils decide and amend</h3><p>Only the local authority issues new plan versions, with every change tracked and served on time.</p></div>
-              </div>
-              <div class="who reveal">
-                <span class="icon"><svg><use href="#i-health" /></svg></span>
-                <div><h3>Health and care contribute</h3><p>Therapists and social workers record their own provision and submit statutory advice securely.</p></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Layers -->
-      <section class="section layers">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <span class="eyebrow">The model</span>
-            <h2>The official plan stays official. The live record does the work.</h2>
-            <p>eSEND 360 separates what the council issued from what the school does, and links the two, so nobody can accidentally rewrite a legal document.</p>
-          </div>
-          <div class="layer-stack">
-            <div class="layer reveal">
-              <div class="layer-num">Layer<strong>0</strong></div>
-              <div><h3>Before a plan</h3><p>Getting ready for, and making, a request for an EHC needs assessment.</p></div>
-              <ul>
-                <li><svg><use href="#i-check" /></svg>Graduated approach (assess, plan, do, review) cycles</li>
-                <li><svg><use href="#i-check" /></svg>Child, parent and young person views, told once</li>
-                <li><svg><use href="#i-check" /></svg>Readiness check and a one-file request pack</li>
-              </ul>
-            </div>
-            <div class="layer layer-1 reveal">
-              <div class="layer-num">Layer<strong>1</strong></div>
-              <div><h3>The official plan</h3><p>Exactly as the council issued it, stored with a checksum. Schools can't edit it.</p></div>
-              <ul>
-                <li><svg><use href="#i-check" /></svg>Sections A to K extracted from Word or PDF</li>
-                <li><svg><use href="#i-check" /></svg>Version history and side-by-side comparison</li>
-                <li><svg><use href="#i-check" /></svg>Vague Section F wording flagged for the council</li>
-              </ul>
-            </div>
-            <div class="layer reveal">
-              <div class="layer-num">Layer<strong>2</strong></div>
-              <div><h3>The live record</h3><p>Everything the school and partners do, linked to the plan version it relates to.</p></div>
-              <ul>
-                <li><svg><use href="#i-check" /></svg>Provision timetable and sessions generated automatically</li>
-                <li><svg><use href="#i-check" /></svg>Delivery, observations and outcome ratings</li>
-                <li><svg><use href="#i-check" /></svg>Family comments and annual review evidence</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Features -->
-      <section class="section" id="features">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <span class="eyebrow">Features</span>
-            <h2>The whole life of an EHCP, in one place</h2>
-            <p>From the first concern to annual reviews, amendments and the end of the plan.</p>
-          </div>
-          <div class="tabs" data-tabs>
-            <div class="tab-list" role="tablist" aria-label="Feature areas">
-              <button class="tab" role="tab" id="t1" aria-controls="p1" aria-selected="true"><span class="n">1</span>Requests for assessment</button>
-              <button class="tab" role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1"><span class="n">2</span>Plans and provision</button>
-              <button class="tab" role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1"><span class="n">3</span>Daily recording</button>
-              <button class="tab" role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1"><span class="n">4</span>Outcomes and approvals</button>
-              <button class="tab" role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1"><span class="n">5</span>Families and children</button>
-              <button class="tab" role="tab" id="t6" aria-controls="p6" aria-selected="false" tabindex="-1"><span class="n">6</span>Annual reviews</button>
-              <button class="tab" role="tab" id="t7" aria-controls="p7" aria-selected="false" tabindex="-1"><span class="n">7</span>Councils</button>
-              <button class="tab" role="tab" id="t8" aria-controls="p8" aria-selected="false" tabindex="-1"><span class="n">8</span>Safeguarding</button>
-            </div>
-            <div>
-              <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1">
-                <h3>Requests for assessment, done properly the first time</h3>
-                <p>Build the evidence for an EHC needs assessment once, check it's complete, and submit with proof.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>One case per child</b>From first concern to plan issued, with a full history.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Graduated approach record</b>Assess, plan, do, review cycles, attainment, attendance and a costed provision map.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Views told once</b>All About Me, parent views and young person views, reused in every request.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Consent by purpose</b>Given online or from paper; withdrawal is logged, never deleted.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Readiness check</b>Against the standard evidence checklist before anything is sent.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Request pack and proof</b>Word, print or one bookmarked PDF/A file; the 6-week decision clock starts automatically.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
-                <h3>Load the plan. Turn Section F into a timetable.</h3>
-                <p>Upload the issued plan and eSEND 360 does the heavy lifting, while keeping the legal wording untouched.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Smart import</b>Sections A to K, outcomes and provision extracted for the SENCo to check.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Original kept intact</b>Stored unchanged with a checksum; edit attempts are blocked and logged.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Binding sections marked</b>Sections B, F and I highlighted as legally binding.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Vague wording flagged</b>"Regular" or "as needed" with no frequency is spotted for the council to clarify.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Sessions generated for you</b>Six weeks ahead, allowing for INSET days, trips, closures and bank holidays.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>"As at" view</b>See the plan and the record exactly as they stood on any past date.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
-                <h3>My Day: recording that fits between lessons</h3>
-                <p>Each person sees today's sessions. Recording takes three taps, and gaps show up on their own.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Three-tap recording</b>Delivered, partly delivered, missed or cancelled, with a reason.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Group sessions</b>Record once for several pupils, including when covering a colleague.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Gaps flagged automatically</b>With an action, an owner, a due date and escalation.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Honest records</b>No future dating, late entries need a reason, and every edit keeps its history.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Plain numbers</b>"34 of 38 sessions (89%)", not a mystery score.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Cover and leavers</b>Unassigned provision and ending cover are flagged before they become gaps.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p4" aria-labelledby="t4" hidden>
-                <h3>Progress you can prove</h3>
-                <p>Outcomes are measured against a baseline, and every rating cites its evidence.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Structured outcomes</b>Baseline, target, method, steps and review date for each.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Evidence-backed ratings</b>Approved by the SENCo, alongside the child's own rating.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Approval before families see</b>Simple logs auto-publish; narrative notes are checked first.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Sensitive items first</b>The approval queue puts what matters most at the top.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Evidence timeline</b>Filterable, linked to provision, exportable to CSV.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Delivery is not progress</b>The dashboard shows both, separately.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p5" aria-labelledby="t5" hidden>
-                <h3>Families as partners, children heard</h3>
-                <p>Parents and carers get their own sign-in, see what's been approved, and have a real voice in the record.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Personal invite links</b>No shared passwords; several parents can have different access.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Comment and contribute</b>Comments, review uploads and concerns about a specific provision.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Consent in their hands</b>Give or withdraw photo consent at any time.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Who has looked</b>Families can see who can see the record, and who has opened it.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>The child's voice</b>Picture-scale questionnaires and "who helped me" records.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Transfer of rights</b>At the end of compulsory school age, rights pass to the young person.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p6" aria-labelledby="t6" hidden>
-                <h3>Annual reviews without the scramble</h3>
-                <p>Statutory deadlines tracked, contributions chased, and the pack builds itself from the live record.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Review tracker</b>12-month and 6-month (under 5) due dates, plus phase transfer deadlines.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Statutory invitations</b>Can't be sent with a required person missing.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Contributions with reminders</b>Advisers told six weeks ahead, with deadlines.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>A pack that writes itself</b>Delivered-against-expected figures, attendance and questionnaires.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Word and accessible PDF</b>Frozen and circulated two weeks before the meeting.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Decision recorded</b>The council's decision to maintain, amend or cease, on time.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p7" aria-labelledby="t7" hidden>
-                <h3>For councils: decisions and amendments with a clear trail</h3>
-                <p>Work inside eSEND 360, or keep your own case system and connect it. You choose.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Amendments as a change set</b>Old wording, new wording, reason and evidence for each change.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Statutory clocks</b>The 15-day family response and the 8-week deadline start when you serve.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Schools consulted</b>Named schools see only the proposed changes.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Advice requests</b>Advisers without an account submit through a secure, time-limited link.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Tribunal bundle</b>One PDF to the 2025 Practice Direction, with index and bookmarks.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Per-officer permissions</b>Decide who can amend and who can decide.</div></li>
-                </ul>
-              </div>
-              <div class="panel" role="tabpanel" id="p8" aria-labelledby="t8" hidden>
-                <h3>Safeguarding that reaches the right people, and only them</h3>
-                <p>eSEND 360 works alongside your safeguarding system, not instead of it.</p>
-                <ul class="feat-list">
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Raise from any record</b>Routed only to the named safeguarding leads and the council's front door.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Concerns about adults</b>Go to the head and the LADO, and never to the head when it's about them.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Six sensitivity levels</b>On every record, enforced on the server.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Protected status</b>Looked-after and child protection status, restricted addresses, a sharing log.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Emergency access</b>Break-glass access for 24 hours, reviewed within two working days.</div></li>
-                  <li><span class="check"><svg><use href="#i-check" /></svg></span><div><b>Link-only emails</b>Alerts never carry a child's details.</div></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- How it works -->
-      <section class="section steps-sec" id="how">
-        <div class="wrap">
-          <div class="section-head center reveal">
-            <span class="eyebrow">How it works</span>
-            <h2>From plan to proof in four steps</h2>
-            <p>Most schools are set up with a guided checklist, and staff learn it from a built-in tour and role-based help.</p>
-          </div>
-          <div class="steps">
-            <div class="step reveal">
-              <div class="step-n">1</div>
-              <h3>Load the plan</h3>
-              <p>The SENCo uploads the issued EHCP. eSEND 360 extracts the sections, outcomes and provision to check and activate.</p>
-              <small>SENCo</small>
-            </div>
-            <div class="step reveal">
-              <div class="step-n">2</div>
-              <h3>Set up the support</h3>
-              <p>Each provision line gets an owner and a timetable. Expected sessions appear in everyone's My Day.</p>
-              <small>SENCo and school admin</small>
-            </div>
-            <div class="step reveal">
-              <div class="step-n">3</div>
-              <h3>Record as you go</h3>
-              <p>Staff record each session in three taps and add observations. Notes are approved before families see them.</p>
-              <small>Teaching assistants and teachers</small>
-            </div>
-            <div class="step reveal">
-              <div class="step-n">4</div>
-              <h3>Review with evidence</h3>
-              <p>At the annual review, the pack is ready: delivery figures, progress ratings and everyone's views.</p>
-              <small>SENCo, family and council</small>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Roles -->
-      <section class="section" id="roles">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <span class="eyebrow">Who it's for</span>
-            <h2>Made for everyone around the child</h2>
-            <p>Sixteen roles, each with its own screens. Nobody sees more than they need to.</p>
-          </div>
-          <div class="roles">
-            <article class="role reveal">
-              <span class="kicker">School</span>
-              <h3>SENCos</h3>
-              <p>Spend less time chasing evidence and more time with children.</p>
-              <ul><li>Import and activate plans</li><li>Approve notes and ratings</li><li>Run annual reviews and requests</li></ul>
-            </article>
-            <article class="role reveal">
-              <span class="kicker">School</span>
-              <h3>Teaching assistants and teachers</h3>
-              <p>Know exactly what to deliver today, and record it in seconds.</p>
-              <ul><li>My Day session list</li><li>Three-tap recording</li><li>See only assigned pupils</li></ul>
-            </article>
-            <article class="role reveal">
-              <span class="kicker">School</span>
-              <h3>Headteachers and SLT</h3>
-              <p>See delivery gaps and escalations before they become complaints.</p>
-              <ul><li>Oversight and escalations</li><li>School settings and access review</li><li>Staff checks</li></ul>
-            </article>
-            <article class="role reveal">
-              <span class="kicker">Family</span>
-              <h3>Parents, carers and young people</h3>
-              <p>Clear, approved information about your child's support, and a real say in it.</p>
-              <ul><li>See the plan and progress</li><li>Comment and contribute to reviews</li><li>Control consent</li></ul>
-            </article>
-            <article class="role reveal">
-              <span class="kicker">Council</span>
-              <h3>Local authority officers</h3>
-              <p>Decisions, amendments and statutory timescales with a complete audit trail.</p>
-              <ul><li>Review decisions and amendments</li><li>New requests and advice</li><li>Tribunal bundles</li></ul>
-            </article>
-            <article class="role reveal">
-              <span class="kicker">Health and care</span>
-              <h3>Therapists and social workers</h3>
-              <p>Record your own service's provision and submit advice securely.</p>
-              <ul><li>Record therapy sessions</li><li>Statutory advice by secure link</li><li>Private professional notes</li></ul>
-            </article>
-            <article class="role role-wide reveal">
-              <span class="icon"><svg><use href="#i-shield" /></svg></span>
-              <div>
-                <h3>Data protection officers</h3>
-                <p>Subject access requests with redaction, breach logging, retention schedules and disposal with a second approver and a certificate, all in one place.</p>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- Security -->
-      <section class="section security" id="security">
-        <div class="wrap sec-grid">
-          <div>
-            <div class="section-head reveal" style="margin-bottom: 0">
-              <span class="eyebrow">Security and compliance</span>
-              <h2>Built to hold children's most sensitive information</h2>
-              <p>Access is minimised by role and sensitivity, every action is audited in a log nobody can change, and data protection officers have tools for every UK GDPR right.</p>
-            </div>
-            <div class="law reveal">
-              <h3>The legal framework, built in</h3>
-              <ul class="chips">
-                <li>Children and Families Act 2014, Part 3</li>
-                <li>SEND Regulations 2014</li>
-                <li>SEND Code of Practice 0 to 25</li>
-                <li>UK GDPR</li>
-                <li>Data Protection Act 2018</li>
-                <li>Data (Use and Access) Act 2025</li>
-                <li>Keeping Children Safe in Education</li>
-                <li>SEND Tribunal Practice Direction 2025</li>
-              </ul>
-              <p>Every legal choice made in the build is logged for councils' legal teams and DPOs to confirm.</p>
-            </div>
-          </div>
-          <div class="sec-items">
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-key" /></svg></span><h3>Two-factor for all staff</h3><p>Authenticator app sign-in, set up through a personal invite link only.</p></div>
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-split" /></svg></span><h3>Every school kept separate</h3><p>Tenant isolation, with cross-school tests on every pupil-data route.</p></div>
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-scroll" /></svg></span><h3>Audit nobody can alter</h3><p>Append-only, enforced in the database itself.</p></div>
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-scan" /></svg></span><h3>Uploads virus-scanned</h3><p>Every file checked before it's stored, and checked by its real type.</p></div>
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-clock" /></svg></span><h3>Short sessions</h3><p>Staff signed out after 15 idle minutes; password asked again before exports.</p></div>
-            <div class="sec-item reveal"><span class="icon"><svg><use href="#i-bell" /></svg></span><h3>Unusual activity alerts</h3><p>Odd viewing, downloads or failed sign-ins alert the DPO.</p></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Pilot -->
-      <section class="section" id="pilot" style="padding-top: 40px">
-        <div class="wrap">
-          <div class="band reveal">
-            <div>
-              <h2>Join the eSEND 360 pilot</h2>
-              <p>
-                We're working with a small number of schools, trusts and councils in England to put eSEND 360 into real use. Pilot partners help shape
-                the product and get hands-on support from day one.
-              </p>
-              <a class="btn btn-primary" href="#contact" data-interest="PILOT">Register your interest <svg><use href="#i-arrow" /></svg></a>
-            </div>
-            <ul>
-              <li><svg><use href="#i-check" /></svg>Guided set-up with a checklist and validated imports</li>
-              <li><svg><use href="#i-check" /></svg>Training for SENCos, staff and families</li>
-              <li><svg><use href="#i-check" /></svg>Data protection pack to support your DPIA</li>
-              <li><svg><use href="#i-check" /></svg>A direct line to the product team</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ -->
-      <section class="section" id="faq" style="padding-top: 40px">
-        <div class="wrap">
-          <div class="section-head center reveal">
-            <span class="eyebrow">FAQ</span>
-            <h2>Questions we often hear</h2>
-          </div>
-          <div class="faq">
-            <details class="reveal">
-              <summary>Does eSEND 360 replace our MIS or safeguarding system?</summary>
-              <div class="a"><p>No. eSEND 360 is the live record of EHCP provision and impact. It sits alongside your MIS (and can link to it nightly for roll and attendance) and alongside your safeguarding system.</p></div>
-            </details>
-            <details class="reveal">
-              <summary>Can schools change the wording of a plan?</summary>
-              <div class="a"><p>No. The plan is stored exactly as the council issued it. Schools can flag unclear wording and recommend changes, but only the local authority can issue a new version.</p></div>
-            </details>
-            <details class="reveal">
-              <summary>What do parents and carers see?</summary>
-              <div class="a"><p>The current plan and records that have been approved or automatically published. Narrative notes are checked by the SENCo first. Families can also see who has access to the record and who has looked at it.</p></div>
-            </details>
-            <details class="reveal">
-              <summary>Our council uses its own case management system. Can we still use it?</summary>
-              <div class="a">
-                <p>Yes. Each council chooses how it works with eSEND 360: fully inside it, connected to its own system, or off-platform, with request packs sent by the council's own route.</p>
-              </div>
-            </details>
-            <details class="reveal">
-              <summary>How is children's data protected?</summary>
-              <div class="a">
-                <p>Two-factor sign-in for staff, strict separation between schools, six sensitivity levels enforced on the server, virus-scanned uploads, and an audit trail that can't be altered.</p>
-                <p>As part of each pilot we work through the DPIA, data processing agreement and independent assurance with your data protection officer.</p>
-              </div>
-            </details>
-            <details class="reveal">
-              <summary>How long does it take to get started?</summary>
-              <div class="a"><p>A guided set-up checklist covers pupils, staff and provision timetables, with validated spreadsheet imports. Get in touch and we'll walk you through it for your setting.</p></div>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- Contact -->
-      <section class="section contact" id="contact">
-        <div class="wrap contact-grid">
-          <div>
-            <span class="eyebrow">Get in touch</span>
-            <h2>See eSEND 360 with your own eyes</h2>
-            <p class="contact-lede">Book a demo, ask about the pilot, or just ask a question. A member of the team will get back to you.</p>
-            <ol class="expect">
-              <li><span class="k">1</span><div><b>Tell us about your setting</b><span>A few details so we can tailor the conversation.</span></div></li>
-              <li><span class="k">2</span><div><b>We'll get in touch</b><span>Usually within two working days.</span></div></li>
-              <li><span class="k">3</span><div><b>A demo built around you</b><span>SENCo, family, council or DPO journeys, whichever matter most.</span></div></li>
+      <section class="sec">
+        <div class="wrap split">
+          <div class="reveal">
+            <h2>An ordinary<br />Tuesday,<br />made easier</h2>
+            <ol class="times">
+              <li><span class="t bg-yellow">8.40</span><div><b>The TA opens today’s list</b><span>Who needs what, and why it helps.</span></div></li>
+              <li><span class="t bg-blue">10.15</span><div><b>Reading done, ticked off</b><span>From a phone, before the next bell.</span></div></li>
+              <li><span class="t bg-pink">1.30</span><div><b>The therapist adds her advice</b><span>In the right section, first time.</span></div></li>
+              <li><span class="t bg-yellow">3.45</span><div><b>Mum reads how it went</b><span>And the SENCo goes home on time.</span></div></li>
             </ol>
           </div>
+          <figure class="blob blue round reveal" data-thread><img src="assets/img/photos/tuesday.jpg" alt="A teacher and a pupil working at a desk by a bookshelf" loading="lazy" /></figure>
+        </div>
+      </section>
 
-          <div class="form-card" id="enquiry-card">
-            <form id="enquiry" method="post" action="/api/public/enquiries" novalidate>
-              <div class="form-grid">
-                <div class="form-alert" id="form-alert" role="alert" hidden></div>
-
-                <div class="field">
-                  <label for="f-name">Your name</label>
-                  <input id="f-name" name="name" autocomplete="name" maxlength="120" required aria-describedby="e-name" />
-                  <span class="err" id="e-name"></span>
-                </div>
-                <div class="field">
-                  <label for="f-email">Work email</label>
-                  <input id="f-email" name="email" type="email" autocomplete="email" maxlength="200" required aria-describedby="e-email" />
-                  <span class="err" id="e-email"></span>
-                </div>
-                <div class="field">
-                  <label for="f-org">School, trust or organisation</label>
-                  <input id="f-org" name="organisation" autocomplete="organization" maxlength="200" required aria-describedby="e-organisation" />
-                  <span class="err" id="e-organisation"></span>
-                </div>
-                <div class="field">
-                  <label for="f-type">You are a…</label>
-                  <select id="f-type" name="orgType" required aria-describedby="e-orgType">
-                    <option value="">Choose one</option>
-                    <option value="SCHOOL">School or academy</option>
-                    <option value="TRUST">Multi-academy trust</option>
-                    <option value="LA">Local authority (council)</option>
-                    <option value="HEALTH">Health or social care service</option>
-                    <option value="PARENT">Parent or carer</option>
-                    <option value="OTHER">Other</option>
-                  </select>
-                  <span class="err" id="e-orgType"></span>
-                </div>
-                <div class="full trio">
-                <div class="field">
-                  <label for="f-role">Your role <span class="opt">(optional)</span></label>
-                  <input id="f-role" name="jobTitle" autocomplete="organization-title" maxlength="120" placeholder="e.g. SENCo" aria-describedby="e-jobTitle" />
-                  <span class="err" id="e-jobTitle"></span>
-                </div>
-                <div class="field">
-                  <label for="f-phone">Phone <span class="opt">(optional)</span></label>
-                  <input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="40" aria-describedby="e-phone" />
-                  <span class="err" id="e-phone"></span>
-                </div>
-
-                <div class="field">
-                  <label for="f-count">Pupils with EHCPs <span class="opt">(optional)</span></label>
-                  <input id="f-count" name="pupilCount" type="number" min="0" max="100000" inputmode="numeric" aria-describedby="e-pupilCount" />
-                  <span class="err" id="e-pupilCount"></span>
-                </div>
-
-                </div>
-
-                <fieldset class="field full">
-                  <legend>What would you like?</legend>
-                  <div class="choice-row">
-                    <label class="choice"><input type="radio" name="interest" value="DEMO" checked /><span>Book a demo</span></label>
-                    <label class="choice"><input type="radio" name="interest" value="PILOT" /><span>Join the pilot</span></label>
-                    <label class="choice"><input type="radio" name="interest" value="PRICING" /><span>Pricing</span></label>
-                    <label class="choice"><input type="radio" name="interest" value="PARTNERSHIP" /><span>Partnership</span></label>
-                    <label class="choice"><input type="radio" name="interest" value="GENERAL" /><span>A question</span></label>
-                  </div>
-                  <span class="err" id="e-interest"></span>
-                </fieldset>
-
-                <div class="field full">
-                  <label for="f-msg">How can we help?</label>
-                  <textarea id="f-msg" name="message" maxlength="3000" required aria-describedby="e-message h-msg"></textarea>
-                  <small id="h-msg" style="font-size: 13px; color: var(--ink-3)">Please don't include any details about a child.</small>
-                  <span class="err" id="e-message"></span>
-                </div>
-
-                <div class="hp" aria-hidden="true">
-                  <label for="f-website">Leave this empty</label>
-                  <input id="f-website" name="website" tabindex="-1" autocomplete="off" />
-                </div>
-                <input type="hidden" name="startedAt" value="" />
-                <input type="hidden" name="sourceUrl" value="" />
-
-                <div class="field full">
-                  <label class="tick"><input type="checkbox" name="privacyAgreed" value="true" required aria-describedby="e-privacyAgreed" /><span>I've read <a href="privacy.html">how eSEND 360 uses my details</a> to reply to this enquiry.</span></label>
-                  <span class="err" id="e-privacyAgreed"></span>
-                  <label class="tick"><input type="checkbox" name="marketingOptIn" value="true" /><span>Send me occasional product news. You can unsubscribe at any time. <span class="opt">(optional)</span></span></label>
-                </div>
-
-                <div class="form-foot full field">
-                  <button class="btn btn-primary" type="submit"><span class="spinner" aria-hidden="true"></span><span class="label">Send enquiry</span></button>
-                  <small>We'll only use your details to reply.</small>
-                </div>
-              </div>
-            </form>
+      <section class="sec" aria-labelledby="which-h">
+        <div class="wrap">
+          <h2 id="which-h" class="reveal">Which one are you?</h2>
+          <div class="chips reveal" role="tablist" aria-label="Choose your role"><button class="chip" role="tab" id="rt0" aria-controls="rp0" aria-selected="true">SENCo</button><button class="chip" role="tab" id="rt1" aria-controls="rp1" aria-selected="false" tabindex="-1">Teacher or TA</button><button class="chip" role="tab" id="rt2" aria-controls="rp2" aria-selected="false" tabindex="-1">Headteacher</button><button class="chip" role="tab" id="rt3" aria-controls="rp3" aria-selected="false" tabindex="-1">Parent or carer</button><button class="chip" role="tab" id="rt4" aria-controls="rp4" aria-selected="false" tabindex="-1">Young person</button><button class="chip" role="tab" id="rt5" aria-controls="rp5" aria-selected="false" tabindex="-1">Local authority</button><button class="chip" role="tab" id="rt6" aria-controls="rp6" aria-selected="false" tabindex="-1">Health or social care</button></div>
+          <div class="role-panel split" role="tabpanel" id="rp0" aria-labelledby="rt0">
+            <div><h3>You get your evenings back</h3><p>Every plan, deadline and gap in one view. No spreadsheet.</p></div>
+            <figure class="blob pink" data-thread><img src="assets/img/photos/senco.jpg" alt="A SENCo working at a laptop" loading="lazy" /></figure>
           </div>
+          <div class="role-panel split" role="tabpanel" id="rp1" aria-labelledby="rt1" hidden>
+            <div><h3>You know what today needs</h3><p>Your list is ready each morning, and recording a session takes three taps.</p></div>
+            <figure class="blob blue"><img src="assets/img/photos/tuesday.jpg" alt="A teacher helping a pupil at her desk" loading="lazy" /></figure>
+          </div>
+          <div class="role-panel split" role="tabpanel" id="rp2" aria-labelledby="rt2" hidden>
+            <div><h3>You see the gaps first</h3><p>Missed support and late actions reach you before they become a complaint.</p></div>
+            <figure class="blob yellow"><img src="assets/img/photos/team-hero.jpg" alt="A teacher standing in front of a chalkboard" loading="lazy" /></figure>
+          </div>
+          <div class="role-panel split" role="tabpanel" id="rp3" aria-labelledby="rt3" hidden>
+            <div><h3>You’re part of it</h3><p>Read the plan in plain English, put it right and add your words.</p></div>
+            <figure class="blob pink"><img src="assets/img/photos/contact.jpg" alt="A parent reading on her phone" loading="lazy" /></figure>
+          </div>
+          <div class="role-panel split" role="tabpanel" id="rp4" aria-labelledby="rt4" hidden>
+            <div><h3>You get your say</h3><p>Tell us what you like, what’s hard and what you want next.</p></div>
+            <figure class="blob blue"><img src="assets/img/photos/young-person.jpg" alt="Two children writing at a table" loading="lazy" /></figure>
+          </div>
+          <div class="role-panel split" role="tabpanel" id="rp5" aria-labelledby="rt5" hidden>
+            <div><h3>Decisions with the evidence attached</h3><p>Requests and reviews arrive complete, and every change to a plan is tracked and served on time.</p></div>
+            <figure class="blob yellow"><img src="assets/img/photos/policies.jpg" alt="Hands joined together in the middle of a group" loading="lazy" /></figure>
+          </div>
+          <div class="role-panel split" role="tabpanel" id="rp6" aria-labelledby="rt6" hidden>
+            <div><h3>Your advice lands in the right place</h3><p>Add advice through a secure link, in the part of the plan it belongs to.</p></div>
+            <figure class="blob pink"><img src="assets/img/photos/review.jpg" alt="Colleagues talking around a table" loading="lazy" /></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec trust" aria-labelledby="trust-h">
+        <div class="wrap">
+          <h2 id="trust-h" class="reveal">Secure &amp; Trusted</h2>
+          <ul class="circles reveal">
+            <li class="bg-blue"><span>UK GDPR</span><small>and the Data Protection Act 2018</small></li>
+            <li class="bg-yellow"><span>Two-factor</span><small>sign-in for every member of staff</small></li>
+            <li class="bg-pink"><span>Locked audit</span><small>nobody can change or delete it</small></li>
+            <li class="bg-ink"><span>Each school</span><small>kept separate from every other</small></li>
+          </ul>
+          <!-- Cyber Essentials, ISO 27001 and NHS DSPT badges go here once eSEND 360 holds them. -->
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="wrap split">
+          <div class="reveal">
+            <h2>Come and see it</h2>
+            <p class="lede">Half an hour, a made-up pupil and any question you like.</p>
+            <a class="btn btn-blue btn-big" href="contact.html">Book a demo</a>
+            <p class="after" data-cfg-wrap="phone">Or ring <a data-cfg="phone" data-cfg-tel href="#"></a></p>
+          </div>
+          <figure class="blob yellow  reveal" data-thread><img src="assets/img/photos/class.jpg" alt="A teacher standing with her class in front of a board" loading="lazy" /></figure>
         </div>
       </section>
     </main>
-
     <footer class="site-footer">
+      <svg class="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 90V52C240 8 480 0 720 22s480 52 720 20v48H0Z" fill="#141b4d"/></svg>
       <div class="wrap">
-        <div class="foot-grid">
-          <div>
-            <a class="brand" href="#top" aria-label="eSEND 360 home">
-              <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="url(#bm)" /><circle cx="20" cy="20" r="11" fill="none" stroke="#04201d" stroke-width="2.6" stroke-dasharray="52 17" stroke-linecap="round" transform="rotate(-50 20 20)" /><circle cx="20" cy="20" r="4.2" fill="#04201d" /></svg>
-              eSEND <small>360</small>
-            </a>
-            <p>The live record of EHCP provision and impact, for schools, families, councils and health and care.</p>
-          </div>
-          <div>
-            <h4>Product</h4>
-            <ul>
-              <li><a href="#features">Features</a></li>
-              <li><a href="#how">How it works</a></li>
-              <li><a href="#roles">Who it's for</a></li>
-              <li><a href="#security">Security</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4>Get started</h4>
-            <ul>
-              <li><a href="#contact">Book a demo</a></li>
-              <li><a href="#pilot">Join the pilot</a></li>
-              <li><a href="#faq">FAQ</a></li>
-              <li><a data-app-link href="#">Sign in</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4>Legal</h4>
-            <ul>
-              <li><a href="privacy.html">Enquiry privacy notice</a></li>
-              <li><a data-app-link data-app-path="/privacy" href="#">Platform privacy notice</a></li>
-              <li><a data-app-link data-app-path="/accessibility" href="#">Accessibility statement</a></li>
-            </ul>
-          </div>
+        <div class="foot">
+          <a class="brand" href="index.html">eSEND 360</a>
+          <ul>
+            <li><a href="team.html">About us</a></li>
+            <li><a href="careers.html">Careers</a></li>
+            <li><a href="contact.html">Contact</a></li>
+            <li><a href="privacy.html">Privacy</a></li>
+            <li><a href="policies.html#terms">Terms</a></li>
+            <li><a href="policies.html#cookies">Cookies</a></li>
+            <li><a href="policies.html#accessibility">Accessibility</a></li>
+            <li><a href="policies.html#safeguarding">Safeguarding</a></li>
+          </ul>
         </div>
-        <div class="foot-base">
-          <span>© <span data-year>2026</span> eSEND 360. All rights reserved.</span>
-          <span>Made in the UK for children and young people with SEND.</span>
-        </div>
+        <p class="legal">© <span data-year>2026</span> <span data-cfg="companyName">eSEND 360</span><span data-cfg-wrap="companyNumber">, company number <span data-cfg="companyNumber"></span></span></p>
       </div>
     </footer>
   </body>

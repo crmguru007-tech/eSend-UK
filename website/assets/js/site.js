@@ -1,250 +1,204 @@
-/* eSEND 360 website behaviour: header, menu, tabs, scroll reveal and the enquiry form. No dependencies. */
+/* eSEND 360 website: menu, reveal, the thread line, carousel, tabs and the forms. No dependencies. */
 (function () {
   "use strict";
   var cfg = window.ESEND360_CONFIG || {};
   var appUrl = String(cfg.appUrl || "").replace(/\/+$/, "");
   var endpoint = cfg.enquiryEndpoint || (appUrl ? appUrl + "/api/public/enquiries" : "/api/public/enquiries");
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  // Links into the app
-  document.querySelectorAll("[data-app-link]").forEach(function (a) {
-    var path = a.getAttribute("data-app-path") || "/login";
-    if (appUrl) a.setAttribute("href", appUrl + path);
+  // Settings from config.js
+  $$("[data-app-link]").forEach(function (a) {
+    if (appUrl) a.href = appUrl + (a.getAttribute("data-app-path") || "/login");
   });
-  // Organisation details for the privacy notice, from config.js
-  document.querySelectorAll("[data-controller]").forEach(function (el) {
-    if (cfg.controller) el.textContent = cfg.controller;
+  $$("[data-cfg]").forEach(function (el) {
+    var v = cfg[el.getAttribute("data-cfg")];
+    if (!v) return;
+    el.textContent = v;
+    if (el.hasAttribute("data-cfg-tel")) el.href = "tel:" + String(v).replace(/[^0-9+]/g, "");
+    if (el.hasAttribute("data-cfg-mail")) el.href = "mailto:" + v;
   });
-  document.querySelectorAll("[data-privacy-email]").forEach(function (el) {
-    if (!cfg.privacyEmail) return;
-    var a = document.createElement("a");
-    a.href = "mailto:" + cfg.privacyEmail;
-    a.textContent = cfg.privacyEmail;
-    el.textContent = "";
-    el.appendChild(a);
+  $$("[data-cfg-wrap]").forEach(function (el) {
+    if (!cfg[el.getAttribute("data-cfg-wrap")]) el.hidden = true;
   });
-  document.querySelectorAll("[data-year]").forEach(function (el) {
-    el.textContent = String(new Date().getFullYear());
-  });
+  $$("[data-year]").forEach(function (el) { el.textContent = String(new Date().getFullYear()); });
 
-  // Header on scroll, mobile menu
-  var header = document.querySelector(".site-header");
-  var menuBtn = document.querySelector(".menu-btn");
-  function onScroll() {
-    if (header) header.classList.toggle("scrolled", window.scrollY > 12);
-  }
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-  if (menuBtn && header) {
-    menuBtn.addEventListener("click", function () {
-      var open = header.classList.toggle("open");
-      menuBtn.setAttribute("aria-expanded", String(open));
-      menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-    });
-    header.querySelectorAll(".nav-links a").forEach(function (a) {
-      a.addEventListener("click", function () {
-        header.classList.remove("open");
-        menuBtn.setAttribute("aria-expanded", "false");
-      });
-    });
-  }
-
-  // Tabs (WAI-ARIA tabs pattern, arrow keys move between tabs)
-  document.querySelectorAll("[data-tabs]").forEach(function (root) {
-    var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
-    function select(tab, focus) {
-      tabs.forEach(function (t) {
-        var on = t === tab;
-        t.setAttribute("aria-selected", String(on));
-        t.tabIndex = on ? 0 : -1;
-        var panel = document.getElementById(t.getAttribute("aria-controls"));
-        if (panel) panel.hidden = !on;
-      });
-      if (focus) tab.focus();
-    }
-    tabs.forEach(function (t, i) {
-      t.addEventListener("click", function () {
-        select(t, false);
-      });
-      t.addEventListener("keydown", function (e) {
-        var next = null;
-        if (e.key === "ArrowDown" || e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
-        if (e.key === "ArrowUp" || e.key === "ArrowLeft") next = tabs[(i - 1 + tabs.length) % tabs.length];
-        if (e.key === "Home") next = tabs[0];
-        if (e.key === "End") next = tabs[tabs.length - 1];
-        if (next) {
-          e.preventDefault();
-          select(next, true);
-        }
-      });
-    });
+  // Mobile menu
+  var header = $(".site-header"), menu = $(".menu-btn");
+  if (menu) menu.addEventListener("click", function () {
+    var open = header.classList.toggle("open");
+    menu.setAttribute("aria-expanded", String(open));
+    menu.textContent = open ? "Close" : "Menu";
   });
 
-  // Reveal on scroll
-  var reveals = document.querySelectorAll(".reveal");
+  // Fade in as sections arrive
+  var reveals = $$(".reveal");
   if ("IntersectionObserver" in window) {
-    var io = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (en) {
-          if (en.isIntersecting) {
-            en.target.classList.add("in");
-            io.unobserve(en.target);
-          }
-        });
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
-    );
-    reveals.forEach(function (el) {
-      io.observe(el);
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.12 });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else reveals.forEach(function (el) { el.classList.add("in"); });
+
+  // The pink thread that runs down the page from photo to photo, drawn as you scroll
+  var host = $("[data-thread-host]"), path = host && $(".thread path", host), length = 0;
+  function visible(el) { return el.offsetParent !== null && !el.closest("[hidden]") && !el.closest('[aria-hidden="true"]'); }
+  function layout() {
+    if (!path) return;
+    var hr = host.getBoundingClientRect(), pts = [];
+    $$("[data-thread]", host).filter(visible).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      pts.push({ x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height });
     });
-  } else {
-    reveals.forEach(function (el) {
-      el.classList.add("in");
-    });
+    if (pts.length < 2) { path.setAttribute("d", ""); return; }
+    var d = "";
+    for (var i = 0; i < pts.length - 1; i++) {
+      var a = pts[i], b = pts[i + 1];
+      var ax = a.x + a.w * 0.45, ay = a.y + a.h * 0.97;
+      var bx = b.x + b.w * 0.72, by = b.y + b.h * 0.04;
+      var dy = by - ay;
+      if (!i) d = "M" + ax + " " + ay;
+      else d += " M" + ax + " " + ay;
+      d += " C" + ax + " " + (ay + dy * 0.55) + " " + bx + " " + (by - dy * 0.55) + " " + bx + " " + by;
+    }
+    path.setAttribute("d", d);
+    length = path.getTotalLength();
+    path.style.strokeDasharray = length + " " + length;
+    draw();
+  }
+  function draw() {
+    if (!path || !length) return;
+    var total = document.documentElement.scrollHeight - innerHeight;
+    var p = total > 0 ? Math.min(1, (scrollY + innerHeight * 0.55) / (host.offsetHeight)) : 1;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) p = 1;
+    path.style.strokeDashoffset = String(length * (1 - p));
+  }
+  if (path) {
+    addEventListener("scroll", draw, { passive: true });
+    addEventListener("resize", layout);
+    addEventListener("load", layout);
+    if ("ResizeObserver" in window) new ResizeObserver(layout).observe(host);
+    layout();
   }
 
-  // Buttons that pre-select what the visitor wants
-  document.querySelectorAll("[data-interest]").forEach(function (a) {
-    a.addEventListener("click", function () {
-      var r = document.querySelector('input[name="interest"][value="' + a.getAttribute("data-interest") + '"]');
-      if (r) r.checked = true;
+  // Carousel ("Then everyone joins in")
+  $$("[data-carousel]").forEach(function (root) {
+    var slides = $$(".slide", root), i = 0, count = $("[data-count]", root);
+    function show(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach(function (s, k) {
+        s.classList.toggle("on", k === i);
+        if (k === i) s.removeAttribute("aria-hidden"); else s.setAttribute("aria-hidden", "true");
+        $$("button", s).forEach(function (b) { b.tabIndex = k === i ? 0 : -1; });
+      });
+      count.textContent = i + 1 + " of " + slides.length;
+    }
+    $$(".prev", root).forEach(function (b) { b.addEventListener("click", function () { show(i - 1); $(".slide.on .prev", root).focus(); }); });
+    $$(".next", root).forEach(function (b) { b.addEventListener("click", function () { show(i + 1); $(".slide.on .next", root).focus(); }); });
+    root.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") show(i + 1);
+      if (e.key === "ArrowLeft") show(i - 1);
     });
   });
 
-  // Enquiry form
-  var form = document.getElementById("enquiry");
-  if (!form) return;
-  form.setAttribute("action", endpoint);
-  form.elements.startedAt.value = String(Date.now());
-  form.elements.sourceUrl.value = location.href.split("#")[0];
-  var alertBox = document.getElementById("form-alert");
-  var submit = form.querySelector('button[type="submit"]');
-  if (location.hash === "#contact-error" && alertBox) {
-    alertBox.textContent = "Your enquiry didn't go through. Please check the form and try again.";
-    alertBox.hidden = false;
-  }
-
-  var MESSAGES = {
-    name: "Please tell us your name.",
-    email: "Please give an email address we can reply to.",
-    organisation: "Please tell us your school, council or organisation.",
-    orgType: "Please choose what kind of organisation you are.",
-    message: "Please add a short message.",
-    privacyAgreed: "Please confirm you have read how we use your details.",
-    phone: "That phone number doesn't look right.",
-    pupilCount: "Please give a whole number.",
-  };
-
-  function setError(name, text) {
-    var err = document.getElementById("e-" + name);
-    if (err) err.textContent = text || "";
-    var input = form.elements[name];
-    if (input && input.setAttribute) {
-      if (text) input.setAttribute("aria-invalid", "true");
-      else input.removeAttribute("aria-invalid");
+  // Tabs: role chips on the home page, sign up / log in
+  $$('[role="tablist"]').forEach(function (list) {
+    var tabs = $$('[role="tab"]', list);
+    function select(t, focus) {
+      tabs.forEach(function (x) {
+        var on = x === t;
+        x.setAttribute("aria-selected", String(on));
+        x.tabIndex = on ? 0 : -1;
+        var p = document.getElementById(x.getAttribute("aria-controls"));
+        if (p) p.hidden = !on;
+      });
+      if (focus) t.focus();
+      layout();
     }
-  }
-  function clearErrors() {
-    Object.keys(MESSAGES).concat(["jobTitle", "interest"]).forEach(function (n) {
-      setError(n, "");
+    tabs.forEach(function (t, k) {
+      t.addEventListener("click", function () { select(t); });
+      t.addEventListener("keydown", function (e) {
+        var n = e.key === "ArrowRight" ? k + 1 : e.key === "ArrowLeft" ? k - 1 : null;
+        if (n === null) return;
+        e.preventDefault();
+        select(tabs[(n + tabs.length) % tabs.length], true);
+      });
     });
-    if (alertBox) alertBox.hidden = true;
+  });
+
+  // Forms: Book a demo (contact) and Set up your school (sign up). Both reach the app's Website enquiries.
+  var form = $("#enquiry");
+  if (!form) return;
+  form.action = endpoint;
+  var started = Date.now();
+  var alertBox = $("#form-alert"), submit = $('button[type="submit"]', form), label = submit.textContent;
+  var kind = form.getAttribute("data-kind");
+  var careers = /about=careers/.test(location.search);
+  if (careers && $("#f-msg")) $("#f-msg").placeholder = "Tell us a little about you and the work you'd like to do.";
+  var ROLE = {
+    SENCO: ["SCHOOL", "SENCo"], TEACHER: ["SCHOOL", "Teacher or TA"], HEAD: ["SCHOOL", "Headteacher or school leader"],
+    SCHOOL_ADMIN: ["SCHOOL", "School business or admin"], TRUST: ["TRUST", "Trust leader"], PARENT: ["PARENT", "Parent or carer"],
+    LA: ["LA", "Local authority"], HEALTH: ["HEALTH", "Health or social care"], OTHER: ["OTHER", ""],
+  };
+  var MSG = {
+    name: "Please tell us your name.", email: "Please give an email address we can reply to.",
+    organisation: "Please tell us your school or organisation.", message: "Please tell us what would help.",
+    privacyAgreed: "Please confirm you’ve read how we use your details.",
+  };
+  function setErr(k, t) {
+    var e = document.getElementById("e-" + k);
+    if (e) e.textContent = t || "";
+    var f = form.elements[k];
+    if (f && f.setAttribute) { if (t) f.setAttribute("aria-invalid", "true"); else f.removeAttribute("aria-invalid"); }
   }
-  function localCheck(data) {
-    var errors = {};
-    if (!data.name.trim()) errors.name = MESSAGES.name;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email.trim())) errors.email = MESSAGES.email;
-    if (!data.organisation.trim()) errors.organisation = MESSAGES.organisation;
-    if (!data.orgType) errors.orgType = MESSAGES.orgType;
-    if (!data.message.trim()) errors.message = MESSAGES.message;
-    if (data.phone && !/^[0-9+()\-\s]{6,40}$/.test(data.phone.trim())) errors.phone = MESSAGES.phone;
-    if (data.pupilCount !== "" && !/^\d{1,6}$/.test(String(data.pupilCount).trim())) errors.pupilCount = MESSAGES.pupilCount;
-    if (!data.privacyAgreed) errors.privacyAgreed = MESSAGES.privacyAgreed;
-    return errors;
-  }
-  function showErrors(errors) {
+  function show(errors) {
     var first = null;
-    Object.keys(errors).forEach(function (k) {
-      setError(k, errors[k]);
-      if (!first) first = form.elements[k];
-    });
+    Object.keys(errors).forEach(function (k) { setErr(k, errors[k]); if (!first && form.elements[k]) first = form.elements[k]; });
     if (first && first.focus) first.focus();
   }
-  function success(reference) {
-    var card = document.getElementById("enquiry-card");
-    var wrap = document.createElement("div");
-    wrap.className = "success";
-    wrap.setAttribute("role", "status");
-    wrap.setAttribute("tabindex", "-1");
-    wrap.innerHTML =
-      '<div class="big"><svg width="34" height="34"><use href="#i-check"/></svg></div>' +
-      "<h3>Thank you, we've got it</h3>" +
-      "<p>Your enquiry is with the eSEND 360 team. We'll reply to the email you gave, usually within two working days.</p>";
-    if (reference) {
-      var ref = document.createElement("span");
-      ref.className = "ref";
-      ref.textContent = "Reference " + reference;
-      wrap.appendChild(ref);
-    }
-    card.innerHTML = "";
-    card.appendChild(wrap);
-    wrap.focus();
+  function done(ref) {
+    var card = $("#form-card"), box = document.createElement("div");
+    box.className = "done"; box.setAttribute("role", "status"); box.tabIndex = -1;
+    box.innerHTML = '<div class="badge"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#141b4d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></div><h2></h2><p></p>';
+    $("h2", box).textContent = kind === "signup" ? "Thank you, we’ll be in touch" : "Thank you, we’ve got it";
+    $("p", box).textContent = kind === "signup"
+      ? "We’ll check your details and email you a link to set up your school’s first account, usually within two working days."
+      : "We’ll reply to the email you gave, usually within two working days.";
+    if (ref) { var r = document.createElement("span"); r.className = "ref"; r.textContent = "Reference " + ref; box.appendChild(r); }
+    card.innerHTML = ""; card.appendChild(box); box.focus();
   }
-
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    clearErrors();
-    var fd = new FormData(form);
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    Object.keys(MSG).forEach(function (k) { setErr(k, ""); });
+    alertBox.hidden = true;
+    var fd = new FormData(form), get = function (k) { return String(fd.get(k) || "").trim(); };
+    var role = ROLE[get("role")] || ROLE.OTHER;
     var data = {
-      name: String(fd.get("name") || ""),
-      email: String(fd.get("email") || ""),
-      phone: String(fd.get("phone") || ""),
-      organisation: String(fd.get("organisation") || ""),
-      orgType: String(fd.get("orgType") || ""),
-      jobTitle: String(fd.get("jobTitle") || ""),
-      interest: String(fd.get("interest") || "GENERAL"),
-      pupilCount: String(fd.get("pupilCount") || ""),
-      message: String(fd.get("message") || ""),
+      name: get("name"), email: get("email"), organisation: get("organisation"),
+      orgType: kind === "signup" ? "SCHOOL" : role[0],
+      jobTitle: kind === "signup" ? "" : role[1],
+      interest: kind === "signup" ? "SIGNUP" : careers ? "CAREERS" : "DEMO",
+      message: kind === "signup" ? "Asked to set up their school on eSEND 360." : get("message"),
       privacyAgreed: fd.get("privacyAgreed") === "true",
-      marketingOptIn: fd.get("marketingOptIn") === "true",
-      website: String(fd.get("website") || ""),
-      startedAt: Number(fd.get("startedAt") || 0),
-      sourceUrl: String(fd.get("sourceUrl") || ""),
+      website: get("website"), startedAt: started, sourceUrl: location.href.split("#")[0],
     };
-    var errors = localCheck(data);
-    if (Object.keys(errors).length) return showErrors(errors);
-
-    submit.disabled = true;
-    submit.classList.add("loading");
-    submit.querySelector(".label").textContent = "Sending…";
+    var errors = {};
+    if (!data.name) errors.name = MSG.name;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) errors.email = MSG.email;
+    if (!data.organisation) errors.organisation = MSG.organisation;
+    if (!data.message) errors.message = MSG.message;
+    if (!data.privacyAgreed) errors.privacyAgreed = MSG.privacyAgreed;
+    if (Object.keys(errors).length) return show(errors);
+    submit.classList.add("loading"); submit.textContent = "Sending…";
     fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data), credentials: "omit" })
-      .then(function (res) {
-        return res
-          .json()
-          .catch(function () {
-            return {};
-          })
-          .then(function (body) {
-            return { status: res.status, body: body };
-          });
-      })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (b) { return { s: res.status, b: b }; }); })
       .then(function (r) {
-        if (r.status >= 200 && r.status < 300) return success(r.body.reference);
-        if (r.status === 422 && r.body.fields) return showErrors(r.body.fields);
-        alertBox.textContent =
-          r.status === 429
-            ? "We've had a lot of enquiries from your connection. Please try again in an hour."
-            : "Sorry, your enquiry didn't go through. Please try again in a moment.";
+        if (r.s >= 200 && r.s < 300) return done(r.b.reference);
+        if (r.s === 422 && r.b.fields) return show(r.b.fields);
+        alertBox.textContent = r.s === 429 ? "We’ve had a lot of messages from your connection. Please try again in an hour." : "Sorry, that didn’t go through. Please try again in a moment.";
         alertBox.hidden = false;
       })
-      .catch(function () {
-        alertBox.textContent = "We couldn't reach the server. Please check your connection and try again.";
-        alertBox.hidden = false;
-      })
-      .then(function () {
-        if (!document.body.contains(submit)) return;
-        submit.disabled = false;
-        submit.classList.remove("loading");
-        submit.querySelector(".label").textContent = "Send enquiry";
-      });
+      .catch(function () { alertBox.textContent = "We couldn’t reach the server. Please check your connection and try again."; alertBox.hidden = false; })
+      .then(function () { if (document.body.contains(submit)) { submit.classList.remove("loading"); submit.textContent = label; } });
   });
 })();
