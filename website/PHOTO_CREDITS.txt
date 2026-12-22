@@ -1,0 +1,28 @@
+eSEND 360 Website Design Suggestion 4: photo credits
+
+Every photo comes from Pexels or Unsplash. Both licences allow free commercial use.
+Open each source page before launch to confirm the photo is still listed, or download it again from there at full size.
+Do not suggest that anyone pictured has special educational needs or endorses eSEND 360.
+
+hero: Pexels, Yankrukov, photo 8613089, https://www.pexels.com/photo/8613089/
+teacher: Pexels, Yan Krukau, photo 8617757, https://www.pexels.com/photo/8617757/
+family3: Pexels, Sofatutor, photo 9240632, https://www.pexels.com/photo/9240632/
+childtablet: Pexels, Julia M Cameron, photo 4145074, https://www.pexels.com/photo/4145074/
+maths: Pexels, Max Fischer, photo 5212320, https://www.pexels.com/photo/5212320/
+wording: Pexels, Kampus, photo 7079148, https://www.pexels.com/photo/7079148/
+tick: Pexels, Tima Miroshnichenko, photo 5303546, https://www.pexels.com/photo/5303546/
+away: Unsplash, Compare Fibre, photo e5sTz361Jzg, https://unsplash.com/photos/e5sTz361Jzg
+route: Unsplash, Nesa By Makers, photo kwzWjTnDPLk, https://unsplash.com/photos/kwzWjTnDPLk
+adultgirl: Pexels, Gustavo Fring, photo 4173337, https://www.pexels.com/photo/4173337/
+meeting: Unsplash, Brooke Cagle, photo g1Kr4Ozfoac, https://unsplash.com/photos/g1Kr4Ozfoac
+together: Unsplash, Hannah Busing, photo Zyx1bK9mqmA, https://unsplash.com/photos/Zyx1bK9mqmA
+numbers: Pexels, Yankrukov, photo 8613109, https://www.pexels.com/photo/8613109/
+bike: Pexels, Agung Pandit Wiguna, photo 1128318, https://www.pexels.com/photo/1128318/
+senco: Pexels, Shvets Production, photo 7516347, https://www.pexels.com/photo/7516347/
+head: Unsplash, Jurica Koletic, photo 7YVZYZeITc8, https://unsplash.com/photos/7YVZYZeITc8
+kids: Pexels, Kampus, photo 6248420, https://www.pexels.com/photo/6248420/
+council: Pexels, Ivan Samkov, photo 5676744, https://www.pexels.com/photo/5676744/
+social: Unsplash, Christina Wocintechchat Com, photo rCyiK4_aaWw, https://unsplash.com/photos/rCyiK4_aaWw
+class: Pexels, Rdne, photo 8500302, https://www.pexels.com/photo/8500302/
+team: Pexels, Kindelmedia, photo 7688174, https://www.pexels.com/photo/7688174/
+helper: Unsplash, Good Faces, photo DavJROC1lBM, https://unsplash.com/photos/DavJROC1lBM

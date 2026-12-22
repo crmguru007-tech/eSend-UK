@@ -37,6 +37,10 @@ export const TEMPLATES = {
     subject: "A looked-after or previously looked-after child with SEN has been recorded in eSEND",
     text: "A school in your area has recorded that a child with special educational needs is looked after or previously looked after. Please contact the school's SENCo. This message holds no personal details by design.",
   },
+  websiteEnquiry: {
+    subject: "New enquiry from the eSEND 360 website",
+    text: "Someone has sent an enquiry through the eSEND 360 website. Sign in to eSEND as a platform administrator to read it and reply.",
+  },
 
 } as const;
 export type Template = keyof typeof TEMPLATES;
@@ -55,7 +59,7 @@ export function fullLink(link: string) {
  * S2 and S6: emails that always go straight away, whatever the person's channel or quiet hours: anything
  * they asked for themselves (invite, reset, codes, secure links), safeguarding, and statutory notices.
  */
-export const ALWAYS_SEND = new Set<Template>(["invite", "reset", "secureCode", "secureLink", "safeguardingAlert", "safeguardingFrontDoor", "ladoReferral", "virtualSchool", "reviewRequest"]);
+export const ALWAYS_SEND = new Set<Template>(["invite", "reset", "secureCode", "secureLink", "safeguardingAlert", "safeguardingFrontDoor", "ladoReferral", "virtualSchool", "reviewRequest", "websiteEnquiry"]);
 
 /** The hour now in UK time (0 to 23). */
 export function ukHour(now: Date) {
